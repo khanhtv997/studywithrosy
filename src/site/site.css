@@ -163,13 +163,29 @@
 .lp-art-stamp small { margin-top: -18px; font-size: 9px; font-weight: 800; letter-spacing: .18em; text-transform: uppercase; }
 @keyframes lp-stamp { from { opacity: 0; transform: rotate(-14deg) scale(2.2); } }
 
-/* The moving strip after the hero */
-.lp-ribbon { position: relative; overflow: hidden; padding: 16px 0; border-block: 1px solid var(--lp-line); background: var(--lp-ink); }
+/* The moving strip after the hero: a strip of "vở ô ly" (Vietnamese school notebook paper) */
+.lp-ribbon {
+  /* Same paper as the notebook card in the hero: warm white, faint green lines, rose margin. */
+  --oly: rgba(95, 127, 99, .08);          /* fine lines */
+  --oly-strong: rgba(95, 127, 99, .2);    /* every fourth line and the columns */
+  position: relative; overflow: hidden; height: 72px; display: flex; align-items: center;
+  border-block: 1px solid var(--lp-line);
+  background-color: var(--lp-card);
+  background-image:
+    linear-gradient(var(--oly-strong) 1px, transparent 1px),
+    linear-gradient(90deg, var(--oly-strong) 1px, transparent 1px),
+    linear-gradient(var(--oly) 1px, transparent 1px);
+  background-size: 100% 24px, 24px 24px, 100% 6px;
+  background-position: 0 0, 0 0, 0 0;
+  box-shadow: 0 18px 34px -26px rgba(58, 42, 36, .45);
+}
+/* The red margin line of the notebook. */
+.lp-ribbon::before { content: ''; position: absolute; top: 0; bottom: 0; left: clamp(28px, 6vw, 72px); z-index: 1; width: 1.5px; background: rgba(168, 74, 85, .35); pointer-events: none; }
 .lp-ribbon-track { display: flex; width: max-content; animation: lp-marquee 38s linear infinite; }
 .lp-ribbon:hover .lp-ribbon-track { animation-play-state: paused; }
 .lp-ribbon-strip { display: flex; }
-.lp-ribbon-strip > span { display: inline-flex; align-items: center; gap: 28px; padding-right: 28px; color: #f3e9da; font-family: var(--lp-serif); font-size: clamp(17px, 2vw, 22px); font-style: italic; white-space: nowrap; }
-.lp-ribbon-strip i { color: var(--lp-gold); font-size: 14px; font-style: normal; }
+.lp-ribbon-strip > span { display: inline-flex; align-items: center; gap: 28px; padding-right: 28px; color: #4a3a9a; font-family: var(--lp-serif); font-size: clamp(18px, 2.1vw, 23px); font-style: italic; font-weight: 600; line-height: 24px; white-space: nowrap; transform: translateY(1px); }
+.lp-ribbon-strip i { color: var(--lp-brand); font-size: 14px; font-style: normal; }
 @keyframes lp-marquee { to { transform: translateX(-50%); } }
 
 /* Features: numbered paper cards */
