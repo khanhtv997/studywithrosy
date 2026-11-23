@@ -365,6 +365,73 @@ a.lp-post:hover .lp-post-body h3 { color: var(--lp-brand); }
   .lp-header-row { gap: 10px; }
   .lp-header-actions { gap: 6px; margin-left: auto; }
 }
+
+/* Generated covers for posts without an image: a notebook page with a topic motif */
+.lp-gen-cover { --c1: #a84a55; --c2: #f5e1dc; --c3: #e7b9a8; position: relative; display: grid; place-items: center; width: 100%; height: 100%; overflow: hidden; background: var(--lp-grain), radial-gradient(circle at 18% 22%, var(--c3), transparent 55%), linear-gradient(140deg, var(--c2), #fbf3e8 70%); }
+.lp-gen-cover.is-sage { --c1: #4f6f54; --c2: #e3eadf; --c3: #c5d6c0; }
+.lp-gen-cover.is-gold { --c1: #8f6c26; --c2: #f2e6c8; --c3: #e5cf96; }
+.lp-gen-cover.is-plum { --c1: #6e5172; --c2: #ece0ee; --c3: #d6bfd9; }
+.lp-gen-cover.is-ink { --c1: #3a2a24; --c2: #eee2d2; --c3: #d9c4ad; }
+.lp-gen-sun { position: absolute; top: -30%; right: -12%; width: 70%; aspect-ratio: 1; border: 1px solid color-mix(in srgb, var(--c1) 22%, transparent); border-radius: 50%; }
+.lp-gen-sun::after { content: ''; position: absolute; inset: 14%; border: 1px dashed color-mix(in srgb, var(--c1) 18%, transparent); border-radius: 50%; }
+.lp-gen-page { position: relative; display: grid; justify-items: center; gap: 4px; width: 64%; padding: 22px 16px 18px 30px; border: 1px solid rgba(58, 42, 36, .08); border-radius: 4px; background: linear-gradient(90deg, transparent 18px, rgba(168, 74, 85, .3) 18px, rgba(168, 74, 85, .3) 19px, transparent 19px), repeating-linear-gradient(180deg, transparent 0 21px, rgba(95, 127, 99, .14) 21px 22px), var(--lp-card); box-shadow: 0 18px 30px -18px rgba(58, 42, 36, .5); transition: transform 700ms var(--lp-ease); }
+.is-layout-1 .lp-gen-page { width: 70%; margin-left: 12%; }
+.is-layout-2 .lp-gen-page { width: 60%; margin-right: 14%; }
+.lp-gen-tape { position: absolute; top: -10px; left: 50%; width: 64px; height: 18px; background: color-mix(in srgb, var(--c1) 30%, transparent); transform: translateX(-50%) rotate(-4deg); clip-path: polygon(3% 0, 97% 4%, 100% 50%, 97% 100%, 2% 96%, 0 50%); }
+.lp-gen-label { color: var(--c1); font-size: 10.5px; font-weight: 800; letter-spacing: .2em; text-transform: uppercase; }
+.lp-gen-motif { color: var(--lp-ink); font-family: var(--lp-serif); font-size: clamp(22px, 2.6vw, 32px); font-style: italic; font-weight: 700; line-height: 1.15; text-align: center; white-space: nowrap; }
+.lp-gen-scribble { width: 70%; height: 10px; overflow: visible; }
+.lp-gen-scribble path { fill: none; stroke: var(--c1); stroke-width: 3; stroke-linecap: round; opacity: .7; }
+.lp-gen-brand { position: absolute; bottom: 10px; left: 14px; color: color-mix(in srgb, var(--c1) 70%, transparent); font-family: var(--lp-serif); font-size: 12px; font-style: italic; }
+a.lp-post:hover .lp-gen-page { transform: rotate(0deg) scale(1.04) !important; }
+.lp-gen-cover.is-large { aspect-ratio: 16 / 7; border: 8px solid var(--lp-card); border-radius: 4px; box-shadow: 0 26px 50px -30px rgba(58, 42, 36, .55); }
+.lp-gen-cover.is-large .lp-gen-page { width: min(56%, 420px); padding: 30px 22px 24px 40px; }
+.lp-gen-cover.is-large .lp-gen-motif { font-size: clamp(30px, 5vw, 54px); }
+.lp-gen-cover.is-large .lp-gen-label { font-size: 12px; }
+.lp-gen-cover.is-large .lp-gen-brand { font-size: 15px; bottom: 14px; left: 20px; }
+
+/* Card and article details */
+.lp-avatar { display: inline-grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 50%; color: #fff; background: linear-gradient(140deg, var(--lp-brand-2), var(--lp-brand)); font-family: var(--lp-serif); font-size: 12px; font-style: italic; font-weight: 700; }
+.lp-post-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.lp-post-meta span { display: inline-flex; align-items: center; gap: 4px; color: var(--lp-muted); font-size: 12.5px; font-weight: 600; }
+.lp-post-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 8px; padding-top: 12px; border-top: 1px dashed var(--lp-line); }
+.lp-post-author { display: inline-flex; align-items: center; gap: 8px; color: var(--lp-ink); font-size: 13.5px; font-weight: 700; }
+.lp-post-comments { display: inline-flex; align-items: center; gap: 4px; color: var(--lp-muted); font-size: 13px; font-weight: 700; }
+.lp-article-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; margin-top: 6px; padding: 14px 0; border-block: 1px solid var(--lp-line); color: var(--lp-muted); font-size: 14px; font-weight: 600; }
+.lp-article-meta > span, .lp-article-meta > a { display: inline-flex; align-items: center; gap: 6px; }
+.lp-article-meta > a { color: var(--lp-brand); text-decoration: none; }
+.lp-article-meta > a:hover { text-decoration: underline; }
+.lp-article-meta svg { color: var(--lp-gold); }
+.lp-article-meta > .lp-article-author { gap: 10px; margin-right: auto; }
+.lp-article-author .lp-avatar { width: 40px; height: 40px; font-size: 16px; }
+.lp-article-author > span:last-child { display: grid; line-height: 1.25; }
+.lp-article-author small { color: var(--lp-muted); font-size: 11.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.lp-article-author strong { color: var(--lp-ink); font-family: var(--lp-serif); font-size: 17px; }
+
+/* Comments */
+.lp-comments { margin-top: 56px; padding-top: 36px; border-top: 1px solid var(--lp-line); scroll-margin-top: 90px; }
+.lp-comments > h2 { display: flex; align-items: center; gap: 10px; margin: 0 0 22px; color: var(--lp-ink); font-family: var(--lp-serif); font-size: 28px; }
+.lp-comments > h2 svg { color: var(--lp-gold); }
+.lp-comments > h2 span { padding: 2px 10px; border-radius: 999px; color: var(--lp-brand); background: var(--lp-brand-soft); font-family: var(--font-sans); font-size: 14px; }
+.lp-comments-empty { margin: 0 0 24px; padding: 20px; border: 1px dashed var(--lp-line); border-radius: 14px; color: var(--lp-muted); text-align: center; }
+.lp-comment-list { display: grid; gap: 14px; margin: 0 0 30px; padding: 0; list-style: none; }
+.lp-comment { display: flex; gap: 14px; padding: 18px 20px; border: 1px solid var(--lp-line); border-radius: 16px; background: var(--lp-card); animation: lp-rise 500ms var(--lp-ease) both; }
+.lp-comment .lp-avatar { width: 40px; height: 40px; font-size: 15px; background: linear-gradient(140deg, #c5b29c, #8a786d); }
+.lp-comment.is-staff { border-color: #e7c9c4; background: linear-gradient(180deg, #fff8f4, var(--lp-card)); }
+.lp-comment.is-staff .lp-avatar { background: linear-gradient(140deg, var(--lp-brand-2), var(--lp-brand)); }
+.lp-comment > div { flex: 1; min-width: 0; }
+.lp-comment-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.lp-comment-head strong { color: var(--lp-ink); font-size: 15px; }
+.lp-comment-head time { color: var(--lp-muted); font-size: 12.5px; }
+.lp-comment-badge { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 999px; color: var(--lp-brand); background: var(--lp-brand-soft); font-size: 11.5px; font-weight: 800; }
+.lp-comment p { margin: 6px 0 0; color: var(--lp-text); font-size: 16px; line-height: 1.65; white-space: pre-line; overflow-wrap: anywhere; }
+.lp-comment-tools { display: inline-flex; gap: 4px; margin-left: auto; }
+.lp-comment-tools button { display: grid; place-items: center; width: 28px; height: 28px; border: 1px solid var(--lp-line); border-radius: 8px; color: var(--lp-muted); background: transparent; cursor: pointer; }
+.lp-comment-tools button:hover { color: var(--lp-brand); border-color: var(--lp-brand-2); }
+.lp-comment-form { padding: 24px; border: 1px solid var(--lp-line); border-radius: 18px; background: var(--lp-card); }
+.lp-comment-form h3 { margin: 0; color: var(--lp-ink); font-family: var(--lp-serif); font-size: 21px; }
+.lp-comment-as { margin: 0; color: var(--lp-text); font-size: 14.5px; }
+.lp-comment-thanks { margin: 0; padding: 10px 14px; border-radius: 10px; color: #3f5f44; background: var(--lp-sage-soft); font-size: 14px; font-weight: 600; }
 @media (prefers-reduced-motion: reduce) {
   .lp-page *, .lp-page *::before, .lp-page *::after { animation: none !important; transition: none !important; }
   .lp-ribbon-track { transform: none; }

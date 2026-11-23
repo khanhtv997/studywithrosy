@@ -25,6 +25,15 @@ export class SiteController {
   @Public() @Get('posts') posts(@Query('limit') limit?: string) { return this.site.publishedPosts(Number(limit) || 50); }
   @Public() @Get('posts/:slug') post(@Param('slug') slug: string) { return this.site.publishedPost(slug); }
   @Public() @Post('contact') contact(@Body() body: unknown, @Req() req: Request) { return this.site.contact(body, clientAddress(req)); }
+  @Public() @Post('posts/:slug/view') view(@Param('slug') slug: string) { return this.site.recordView(slug); }
+  @Public() @Get('posts/:slug/comments') comments(@Param('slug') slug: string) { return this.site.comments(slug); }
+  @Public() @Post('posts/:slug/comments') comment(@Param('slug') slug: string, @Body() body: unknown, @Req() req: Request) {
+    return this.site.addComment(slug, body, clientAddress(req), null);
+  }
+  /** Signed-in users comment under their account name. */
+  @Post('posts/:slug/comments/me') commentAsUser(@Param('slug') slug: string, @Body() body: unknown, @Req() req: Request, @CurrentUser() user: PublicUser) {
+    return this.site.addComment(slug, body, clientAddress(req), user);
+  }
 
   @Public() @Get('assets/:id') async asset(@Param('id') id: string, @Res() res: Response) {
     const file = await this.site.asset(id);
@@ -43,7 +52,7 @@ export class SiteAdminController {
 
   @Put('content') saveContent(@Body() body: unknown, @CurrentUser() user: PublicUser) { return this.site.saveContent(body, user); }
   @Get('posts') posts() { return this.site.allPosts(); }
-  @Post('posts') createPost() { return this.site.createPost(); }
+  @Post('posts') createPost(@CurrentUser() user: PublicUser) { return this.site.createPost(user); }
   @Get('posts/:id') post(@Param('id') id: string) { return this.site.post(id); }
   @Put('posts/:id') savePost(@Param('id') id: string, @Body() body: unknown) { return this.site.savePost(id, body); }
   @Delete('posts/:id') deletePost(@Param('id') id: string) { return this.site.deletePost(id); }
@@ -51,4 +60,7 @@ export class SiteAdminController {
   @Get('messages') messages() { return this.site.messages(); }
   @Patch('messages/:id') updateMessage(@Param('id') id: string, @Body() body: unknown) { return this.site.updateMessage(id, body); }
   @Delete('messages/:id') deleteMessage(@Param('id') id: string) { return this.site.deleteMessage(id); }
+  @Get('comments') comments() { return this.site.adminComments(); }
+  @Patch('comments/:id') updateComment(@Param('id') id: string, @Body() body: unknown) { return this.site.updateComment(id, body); }
+  @Delete('comments/:id') deleteComment(@Param('id') id: string) { return this.site.deleteComment(id); }
 }

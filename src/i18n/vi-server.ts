@@ -44,6 +44,14 @@ const vi: Record<string, string> = {
   'This email is already registered. Sign in instead.': 'Email này đã được đăng ký. Hãy đăng nhập.',
   'Your account has been locked': 'Tài khoản của bạn đã bị khoá. Hãy liên hệ quản trị viên',
   'You cannot lock your own account': 'Bạn không thể tự khoá tài khoản của mình',
+  'Too many messages. Please try again later.': 'Bạn đã gửi quá nhiều tin nhắn. Vui lòng thử lại sau.',
+  'Too many comments. Please try again later.': 'Bạn đã bình luận quá nhiều. Vui lòng thử lại sau.',
+  'Post not found': 'Không tìm thấy bài viết',
+  'Comment not found': 'Không tìm thấy bình luận',
+  'Message not found': 'Không tìm thấy tin nhắn',
+  'Image not found': 'Không tìm thấy ảnh',
+  'Image must be smaller than 4 MB': 'Ảnh phải nhỏ hơn 4 MB',
+  'The file is not a valid image': 'Tệp không phải là ảnh hợp lệ',
 };
 
 export default vi;

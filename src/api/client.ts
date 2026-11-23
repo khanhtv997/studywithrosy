@@ -6,6 +6,7 @@ import type {
   AssessmentAnalytics, AssessmentPage, ClassAnalytics, StudentPage, SubmissionPage, UserPage, AiSuggestion, AiSuggestionResult, ReviewAnnotations,
   Approval, AuthConfig, GoogleLoginResult, ProfileInput, RegisterInput, RegisterResult,
   BlogPost, BlogPostInput, BlogPostSummary, ContactMessage, ContactMessageInput, SiteContent, UploadedAsset,
+  AdminBlogComment, BlogComment, BlogCommentInput,
 } from '../types';
 
 export interface BootstrapData {
@@ -103,6 +104,11 @@ export const siteApi = {
   posts: (limit?: number) => apiRequest<BlogPostSummary[]>(`site/posts${limit ? `?limit=${limit}` : ''}`),
   post: (slug: string) => apiRequest<BlogPost>(`site/posts/${encodeURIComponent(slug)}`),
   contact: (data: ContactMessageInput) => apiRequest<{ success: boolean }>('site/contact', 'POST', data),
+  recordView: (slug: string) => apiRequest<{ views: number }>(`site/posts/${encodeURIComponent(slug)}/view`, 'POST'),
+  comments: (slug: string) => apiRequest<BlogComment[]>(`site/posts/${encodeURIComponent(slug)}/comments`),
+  /** Signed in: the comment goes under the account's name. */
+  addComment: (slug: string, data: BlogCommentInput) =>
+    apiRequest<BlogComment | { success: true }>(`site/posts/${encodeURIComponent(slug)}/comments${authToken.get() ? '/me' : ''}`, 'POST', data),
 
   saveContent: (content: SiteContent) => apiRequest<SiteContent>('site/admin/content', 'PUT', { sections: content.sections }),
   adminPosts: () => apiRequest<BlogPostSummary[]>('site/admin/posts'),
@@ -114,6 +120,9 @@ export const siteApi = {
   messages: () => apiRequest<ContactMessage[]>('site/admin/messages'),
   markMessage: (id: string, read: boolean) => apiRequest<{ success: boolean }>(`site/admin/messages/${encodeURIComponent(id)}`, 'PATCH', { read }),
   deleteMessage: (id: string) => apiRequest<{ success: boolean }>(`site/admin/messages/${encodeURIComponent(id)}`, 'DELETE'),
+  adminComments: () => apiRequest<AdminBlogComment[]>('site/admin/comments'),
+  hideComment: (id: string, hidden: boolean) => apiRequest<{ success: boolean }>(`site/admin/comments/${encodeURIComponent(id)}`, 'PATCH', { hidden }),
+  deleteComment: (id: string) => apiRequest<{ success: boolean }>(`site/admin/comments/${encodeURIComponent(id)}`, 'DELETE'),
 };
 
 export const eduApi = {

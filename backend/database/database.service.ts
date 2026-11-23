@@ -169,6 +169,21 @@ const migrations = [
     created_at timestamptz NOT NULL DEFAULT now()
   );
   CREATE INDEX idx_contact_messages_created ON contact_messages(created_at DESC);`,
+  // Blog: who wrote a post, how often it was read, and readers' comments.
+  `ALTER TABLE blog_posts ADD COLUMN author text NOT NULL DEFAULT '';
+  ALTER TABLE blog_posts ADD COLUMN views integer NOT NULL DEFAULT 0;
+  UPDATE blog_posts SET author = 'Cô Rosy' WHERE author = '';
+  CREATE TABLE blog_comments (
+    id text PRIMARY KEY,
+    post_id text NOT NULL REFERENCES blog_posts(id) ON DELETE CASCADE,
+    user_id text REFERENCES users(id) ON DELETE SET NULL,
+    name text NOT NULL,
+    email text NOT NULL DEFAULT '',
+    content text NOT NULL,
+    hidden boolean NOT NULL DEFAULT false,
+    created_at timestamptz NOT NULL DEFAULT now()
+  );
+  CREATE INDEX idx_blog_comments_post ON blog_comments(post_id, created_at);`,
 ];
 
 @Injectable()

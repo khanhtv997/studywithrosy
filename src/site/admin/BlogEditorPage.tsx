@@ -9,7 +9,7 @@ import { BlogArticle } from '../BlogArticle';
 import '../site.css';
 import './site-editor.css';
 
-const fields = (post: BlogPost) => stableJson([post.title, post.slug, post.excerpt, post.coverUrl, post.blocks, post.published]);
+const fields = (post: BlogPost) => stableJson([post.title, post.author, post.slug, post.excerpt, post.coverUrl, post.blocks, post.published]);
 
 /** Writing a blog post in place: the article as readers see it, with every part editable. */
 export function BlogEditorPage() {
@@ -47,7 +47,7 @@ export function BlogEditorPage() {
     const latest = latestPost.current ?? post;
     try {
       const result = await siteApi.savePost(latest.id, {
-        title: latest.title, slug: latest.slug, excerpt: latest.excerpt, coverUrl: latest.coverUrl, blocks: latest.blocks, published: latest.published,
+        title: latest.title, author: latest.author, slug: latest.slug, excerpt: latest.excerpt, coverUrl: latest.coverUrl, blocks: latest.blocks, published: latest.published,
       });
       setPost(result); setSaved(fields(result));
     } catch (cause) { setError(cause instanceof Error ? cause.message : String(cause)); }

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
-import { BadgeCheck, Bell, CheckCheck, ClipboardCheck, FileText, GraduationCap, Mail, Share2, UserRoundPlus } from 'lucide-react';
+import { BadgeCheck, Bell, CheckCheck, ClipboardCheck, FileText, GraduationCap, Mail, MessageSquare, Share2, UserRoundPlus } from 'lucide-react';
 import { eduApi } from '../api/client';
 import { useApp } from '../context/AppContext';
 import { currentLocale, translate, useI18n } from '../i18n';
@@ -16,6 +16,7 @@ const TYPE_ICON: Record<NotificationType, typeof Bell> = {
   account_pending: UserRoundPlus,
   account_approved: BadgeCheck,
   contact_message: Mail,
+  blog_comment: MessageSquare,
 };
 
 /** "vừa xong", "5 phút trước", "3 ngày trước", then a date. */

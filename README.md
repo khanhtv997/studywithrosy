@@ -121,4 +121,6 @@ Trên màn hình ≥ 1024px, nút **Thu gọn** ở cuối sidebar chuyển sang
   - **Blog**: viết bài trực tiếp (đoạn văn, tiêu đề, danh sách, trích dẫn, ảnh; kéo thả để đổi thứ tự), bản nháp / đã đăng, đường dẫn tự lấy theo tiêu đề.
   - **Liên hệ**: tin nhắn từ form; quản trị viên nhận thông báo khi có tin mới.
 - Nội dung lưu trong `site_content`, `blog_posts`; ảnh tải lên (PNG/JPG/WEBP/GIF, ≤ 4 MB) trong `site_assets`; tin nhắn trong `contact_messages`. Lần đầu mở trang, nội dung mặc định và bài giới thiệu cô Rosy được tạo sẵn.
+- Mỗi bài viết có người đăng (sửa được trong trình soạn), ngày đăng, thời gian đọc, lượt xem (mỗi trình duyệt tính một lần mỗi phiên) và bình luận. Khách bình luận bằng tên (email chỉ admin thấy); người đã đăng nhập bình luận bằng tên tài khoản, giáo viên có nhãn "Giáo viên". Admin ẩn/xoá bình luận ở tab **Bình luận** hoặc ngay dưới bài, và nhận thông báo khi có bình luận mới (bẫy bot, giới hạn 8 bình luận/giờ mỗi IP).
+- Bài không có ảnh bìa dùng ảnh bìa tự sinh (trang vở + mô-típ theo chủ đề, ví dụ "If…", "/t/ /d/ /ɪd/"), xem src/site/GeneratedCover.tsx.
 - Form liên hệ có trường bẫy bot và giới hạn 5 tin/giờ cho mỗi địa chỉ IP (nginx cần gửi `X-Real-IP`).

@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
-import { ExternalLink, Globe, Inbox, Mail, MailOpen, PenSquare, Plus, Trash2 } from 'lucide-react';
+import { Eye, EyeOff, ExternalLink, Globe, Inbox, Mail, MailOpen, MessageSquare, PenSquare, Plus, Trash2 } from 'lucide-react';
 import { siteApi } from '../../api/client';
 import { useI18n } from '../../i18n';
-import type { BlogPostSummary, ContactMessage, SiteContent } from '../../types';
+import type { AdminBlogComment, BlogPostSummary, ContactMessage, SiteContent } from '../../types';
 import { Button } from '../../components/ui/Button';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { Tabs } from '../../components/ui/Tabs';
@@ -11,7 +11,7 @@ import { RowMenu } from '../../components/ui/RowMenu';
 import { SECTION_TYPES } from '../sections';
 import './site-editor.css';
 
-type Tab = 'page' | 'blog' | 'messages';
+type Tab = 'page' | 'blog' | 'comments' | 'messages';
 const KIND_LABEL = { partnership: 'Hợp tác', study: 'Đăng ký học / tư vấn', other: 'Khác' } as const;
 
 /** Admin home for the public website: the landing page, the blog and messages from the contact form. */
@@ -19,11 +19,13 @@ export function SiteAdminPage() {
   const { t, locale } = useI18n();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
-  const tab: Tab = params.get('tab') === 'blog' ? 'blog' : params.get('tab') === 'messages' ? 'messages' : 'page';
+  const tabParam = params.get('tab');
+  const tab: Tab = tabParam === 'blog' || tabParam === 'messages' || tabParam === 'comments' ? tabParam : 'page';
   const setTab = (value: Tab) => setParams(value === 'page' ? {} : { tab: value }, { replace: true });
   const [content, setContent] = useState<SiteContent | null>(null);
   const [posts, setPosts] = useState<BlogPostSummary[] | null>(null);
   const [messages, setMessages] = useState<ContactMessage[] | null>(null);
+  const [comments, setComments] = useState<AdminBlogComment[] | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const when = (iso: string | null) => iso ? new Date(iso).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' }) : '—';
@@ -33,6 +35,7 @@ export function SiteAdminPage() {
     void siteApi.content().then(setContent).catch(cause => setError(String(cause instanceof Error ? cause.message : cause)));
     void siteApi.adminPosts().then(setPosts).catch(cause => setError(String(cause instanceof Error ? cause.message : cause)));
     void siteApi.messages().then(setMessages).catch(cause => setError(String(cause instanceof Error ? cause.message : cause)));
+    void siteApi.adminComments().then(setComments).catch(cause => setError(String(cause instanceof Error ? cause.message : cause)));
   }, []);
   useEffect(load, [load]);
 
@@ -54,6 +57,14 @@ export function SiteAdminPage() {
     void run(async () => { await siteApi.deleteMessage(message.id); setMessages(prev => prev?.filter(m => m.id !== message.id) ?? prev); });
   };
   const unread = messages?.filter(m => !m.read).length ?? 0;
+  const hideComment = (comment: AdminBlogComment) => run(async () => {
+    await siteApi.hideComment(comment.id, !comment.hidden);
+    setComments(prev => prev?.map(c => c.id === comment.id ? { ...c, hidden: !comment.hidden } : c) ?? prev);
+  });
+  const deleteComment = (comment: AdminBlogComment) => {
+    if (!window.confirm(t('Xoá bình luận của {name}?', { name: comment.name }))) return;
+    void run(async () => { await siteApi.deleteComment(comment.id); setComments(prev => prev?.filter(c => c.id !== comment.id) ?? prev); });
+  };
 
   return <div className="page-stack">
     <PageHeader icon={Globe} title={t('Trang giới thiệu & blog')}
@@ -63,6 +74,7 @@ export function SiteAdminPage() {
     <Tabs ariaLabel={t('Phần quản lý')} value={tab} onChange={setTab} options={[
       { value: 'page', label: t('Trang chủ') },
       { value: 'blog', label: t('Blog'), count: posts?.length },
+      { value: 'comments', label: t('Bình luận'), count: comments?.length },
       { value: 'messages', label: t('Liên hệ'), count: unread || undefined },
     ]} />
 
@@ -109,6 +121,31 @@ export function SiteAdminPage() {
               </tr>)}</tbody>
         </table>
       </div>
+    </section>}
+
+    {tab === 'comments' && <section className="panel">
+      <div className="panel-toolbar"><h2 className="panel-title">{t('Bình luận của bạn đọc')}<span className="count-pill">{comments?.length ?? 0}</span></h2></div>
+      {comments === null ? <p className="empty-state">{t('Đang tải...')}</p>
+        : comments.length === 0 ? <p className="empty-state"><MessageSquare size={26} aria-hidden="true" />{t('Chưa có bình luận nào.')}</p>
+          : <ul className="sa-messages">{comments.map(comment => <li key={comment.id} className={comment.hidden ? 'is-hidden' : ''}>
+            <div className="sa-message-head">
+              <strong>{comment.name}</strong>
+              {comment.staff && <span className="badge badge-success">{t('Giáo viên')}</span>}
+              {comment.hidden && <span className="badge badge-muted">{t('Đang ẩn')}</span>}
+              <time>{when(comment.createdAt)}</time>
+            </div>
+            <div className="sa-message-meta">
+              <a href={`/blog/${comment.postSlug}#binh-luan`} target="_blank" rel="noreferrer">{comment.postTitle}</a>
+              {comment.email && <span>· {comment.email}</span>}
+            </div>
+            <p>{comment.content}</p>
+            <div className="sa-message-actions">
+              <Button size="sm" variant="ghost" disabled={busy} onClick={() => void hideComment(comment)}>
+                {comment.hidden ? <Eye size={14} aria-hidden="true" /> : <EyeOff size={14} aria-hidden="true" />}{comment.hidden ? t('Hiện lại') : t('Ẩn bình luận')}
+              </Button>
+              <Button size="sm" variant="ghost" disabled={busy} onClick={() => deleteComment(comment)}><Trash2 size={14} aria-hidden="true" />{t('Xoá')}</Button>
+            </div>
+          </li>)}</ul>}
     </section>}
 
     {tab === 'messages' && <section className="panel">

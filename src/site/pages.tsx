@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { ArrowLeft, BookOpen } from 'lucide-react';
 import { siteApi } from '../api/client';
@@ -8,6 +8,7 @@ import { anchorOf, PostCard, SectionView, usePosts } from './sections';
 import { SiteFooter, SiteHeader, useSiteContent } from './SiteChrome';
 import { BlogArticle } from './BlogArticle';
 import { Ribbon, ScrollProgress, useReveal } from './motion';
+import { Comments } from './Comments';
 
 /** Sets the browser tab title while a page is open. */
 function useTitle(title: string) {
@@ -77,9 +78,18 @@ export function BlogPostPage() {
   useEffect(() => {
     let alive = true;
     setPost(undefined);
-    siteApi.post(slug).then(p => { if (alive) setPost(p); }).catch(() => { if (alive) setPost(null); });
+    siteApi.post(slug).then(p => {
+      if (!alive) return;
+      setPost(p);
+      // A reader counts once per browser session, so reloading the page does not add views.
+      const key = `eduassess_viewed_${p.slug}`;
+      let seen = false;
+      try { seen = sessionStorage.getItem(key) === '1'; sessionStorage.setItem(key, '1'); } catch { /* count anyway */ }
+      if (!seen) void siteApi.recordView(p.slug).then(({ views }) => { if (alive) setPost(prev => prev && { ...prev, views }); }).catch(() => {});
+    }).catch(() => { if (alive) setPost(null); });
     return () => { alive = false; };
   }, [slug]);
+  const setCommentCount = useCallback((count: number) => setPost(prev => prev && prev.commentCount !== count ? { ...prev, commentCount: count } : prev), []);
   useTitle(post ? `${post.title} · Study with Rosy` : 'Study with Rosy');
   const sections = content?.sections ?? [];
   return <div className="lp-page">
@@ -90,7 +100,7 @@ export function BlogPostPage() {
         <Link to="/blog" className="lp-back"><ArrowLeft size={16} aria-hidden="true" />{t('Tất cả bài viết')}</Link>
         {post === undefined ? <div className="lp-loading" role="status" />
           : post === null ? <p className="lp-empty">{t('Không tìm thấy bài viết này.')}</p>
-            : <BlogArticle post={post} />}
+            : <><BlogArticle post={post} /><Comments slug={post.slug} onCount={setCommentCount} /></>}
       </div>
     </main>
     <SiteFooter sections={sections} />

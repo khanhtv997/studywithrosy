@@ -42,12 +42,32 @@ export interface BlogPostSummary {
   publishedAt: string | null;
   createdAt: string;
   updatedAt: string;
+  /** Name shown as the writer ("Cô Rosy"). */
+  author: string;
+  views: number;
+  commentCount: number;
 }
 
 export interface BlogPost extends BlogPostSummary { blocks: BlogBlock[] }
 
+/** A reader's comment under a post. `staff` marks comments written by a signed-in teacher or admin. */
+export interface BlogComment {
+  id: string;
+  name: string;
+  content: string;
+  staff: boolean;
+  hidden: boolean;
+  createdAt: string;
+}
+
+/** For the admin list: the comment with its post, and the email the reader left (never shown publicly). */
+export interface AdminBlogComment extends BlogComment { postId: string; postTitle: string; postSlug: string; email: string }
+
+export interface BlogCommentInput { name: string; email?: string; content: string; website?: string }
+
 export interface BlogPostInput {
   title: string;
+  author?: string;
   slug: string;
   excerpt: string;
   coverUrl: string | null;

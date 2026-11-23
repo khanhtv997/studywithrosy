@@ -6,7 +6,6 @@ import { useApp } from '../context/AppContext';
 import { useI18n } from '../i18n';
 import { homeFor } from '../layouts/navigation';
 import { BrandLogo } from '../components/ui/BrandLogo';
-import { LanguageSwitcher } from '../components/ui/LanguageSwitcher';
 import type { SiteContent, SiteSection } from '../types';
 import { defaultSiteContent } from '../../shared/site-defaults';
 import { anchorOf, CONTACT_FIELDS } from './sections';
@@ -60,7 +59,7 @@ export function SiteHeader({ sections, onLanding = true, inert = false }: { sect
   return <header className={`lp-header ${scrolled ? 'is-scrolled' : ''} ${inert ? 'is-static' : ''}`} inert={inert || undefined}>
     <div className="lp-container lp-header-row">
       <Link to="/" className="lp-brand" onClick={() => setOpen(false)}>
-        <span className="lp-brand-logo"><BrandLogo size={36} /></span>
+        <span className="lp-brand-logo"><BrandLogo size={36} variant="vintage" /></span>
         <span className="lp-brand-text"><strong>EduPath</strong><small>Study with Rosy</small></span>
       </Link>
       <nav className={`lp-nav ${open ? 'is-open' : ''}`} aria-label={t('Menu trang')}>
@@ -68,7 +67,6 @@ export function SiteHeader({ sections, onLanding = true, inert = false }: { sect
         {!blogInMenu && <Link to="/blog" onClick={() => setOpen(false)} className="lp-nav-blog">{t('Blog')}</Link>}
       </nav>
       <div className="lp-header-actions">
-        <LanguageSwitcher className="lp-lang" />
         {currentUser
           ? <Link to={homeFor(currentUser.role)} className="lp-btn lp-btn-primary lp-btn-sm">{t('Vào trang học tập')}<ArrowRight size={16} aria-hidden="true" /></Link>
           : <Link to="/login" className="lp-btn lp-btn-primary lp-btn-sm"><LogIn size={16} aria-hidden="true" />{t('Đăng nhập')}</Link>}
@@ -88,7 +86,7 @@ export function SiteFooter({ sections }: { sections: SiteSection[] }) {
     <div className="lp-container lp-footer-grid">
       <div>
         <div className="lp-brand lp-brand-light">
-          <span className="lp-brand-logo"><BrandLogo size={34} /></span>
+          <span className="lp-brand-logo"><BrandLogo size={34} variant="vintage" /></span>
           <span className="lp-brand-text"><strong>EduPath</strong><small>Study with Rosy</small></span>
         </div>
         <p className="lp-footer-text">{t('Nền tảng học và dạy tiếng Anh cho học sinh THCS – THPT.')}</p>

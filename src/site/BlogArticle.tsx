@@ -4,7 +4,9 @@ import { useI18n } from '../i18n';
 import type { BlogBlock, BlogBlockType, BlogPost } from '../types';
 import { newSiteId } from '../../shared/site-defaults';
 import { EditableImage, ItemTools, moveItem, safeSrc, Text, useDragList, useEditing } from './editing';
-import { formatDate } from './sections';
+import { formatDate, initials } from './sections';
+import { GeneratedCover } from './GeneratedCover';
+import { CalendarDays, Clock, Eye, MessageSquare } from 'lucide-react';
 
 export const BLOCK_TYPES: { type: BlogBlockType; label: string; icon: typeof Pilcrow }[] = [
   { type: 'paragraph', label: 'Đoạn văn', icon: Pilcrow },
@@ -66,16 +68,29 @@ export function BlogArticle({ post, onChange }: { post: BlogPost; onChange?: (pa
     set({ blocks: [...blocks.slice(0, index), block, ...blocks.slice(index)] });
   };
   const cover = safeSrc(post.coverUrl);
+  // About 200 words a minute.
+  const words = [post.title, post.excerpt, ...blocks.map(b => `${b.text ?? ''} ${b.caption ?? ''}`)].join(' ').split(/\s+/).filter(Boolean).length;
+  const minutes = Math.max(1, Math.round(words / 200));
 
   return <article className="lp-article">
     <header className="lp-article-head">
-      {(post.publishedAt || editing) && <time dateTime={post.publishedAt ?? undefined}>{post.publishedAt ? formatDate(post.publishedAt, locale) : t('Chưa đăng')}</time>}
       <Text as="h1" value={post.title} onChange={title => set({ title })} placeholder={t('Tiêu đề bài viết')} />
       <Text as="p" className="lp-article-lead" value={post.excerpt} onChange={excerpt => set({ excerpt })} placeholder={t('Tóm tắt ngắn (hiện ở danh sách bài viết)')} multiline />
+      <div className="lp-article-meta">
+        <span className="lp-article-author">
+          <span className="lp-avatar" aria-hidden="true">{initials(post.author || 'R')}</span>
+          <span><small>{t('Người đăng')}</small><Text as="strong" value={post.author} onChange={author => set({ author })} placeholder={t('Tên người viết')} /></span>
+        </span>
+        <span><CalendarDays size={15} aria-hidden="true" />{post.publishedAt ? <time dateTime={post.publishedAt}>{formatDate(post.publishedAt, locale)}</time> : t('Chưa đăng')}</span>
+        <span><Clock size={15} aria-hidden="true" />{t('{n} phút đọc', { n: minutes })}</span>
+        {!editing && <span><Eye size={15} aria-hidden="true" />{t('{count} lượt xem', { count: post.views.toLocaleString(locale) })}</span>}
+        {!editing && <a href="#binh-luan"><MessageSquare size={15} aria-hidden="true" />{t('{count} bình luận', { count: post.commentCount })}</a>}
+      </div>
     </header>
-    {(cover || editing) && <div className="lp-article-cover">
-      <EditableImage value={post.coverUrl ?? ''} onChange={url => set({ coverUrl: url || null })} alt="" className="lp-article-cover-img" />
-    </div>}
+    {cover || editing
+      ? <div className="lp-article-cover"><EditableImage value={post.coverUrl ?? ''} onChange={url => set({ coverUrl: url || null })} alt="" className="lp-article-cover-img"
+        fallback={<GeneratedCover slug={post.slug} title={post.title} large />} /></div>
+      : <div className="lp-article-cover"><GeneratedCover slug={post.slug} title={post.title} large /></div>}
     <div className="lp-article-body">
       {editing && <AddBlock onAdd={type => insert(0, type)} />}
       {blocks.map((block, index) => editing

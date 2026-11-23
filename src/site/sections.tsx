@@ -1,14 +1,15 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import {
-  ArrowRight, Award, BarChart3, BookOpen, Camera, CheckCircle2, CircleCheckBig, Clock, Coffee, FileText, Globe, Heart, Lightbulb,
+  ArrowRight, Award, Eye, MessageSquare, BarChart3, BookOpen, Camera, CheckCircle2, CircleCheckBig, Clock, Coffee, FileText, Globe, Heart, Lightbulb,
   Mail, MapPin, MessageCircle, Music, PenLine, Phone, Plane, Quote, Sparkles, Star, Target, Tv, UsersRound, type LucideIcon,
 } from 'lucide-react';
 import { siteApi } from '../api/client';
 import { useI18n } from '../i18n';
 import type { BlogPostSummary, SiteItem, SiteSection, SiteSectionType } from '../types';
-import { EditableImage, ItemList, safeHref, Text, useEditing } from './editing';
+import { EditableImage, ItemList, safeHref, safeSrc, Text, useEditing } from './editing';
 import { CountUp, useTilt } from './motion';
+import { GeneratedCover } from './GeneratedCover';
 import { ContactForm } from './ContactForm';
 
 export const ICONS: Record<string, LucideIcon> = {
@@ -134,7 +135,7 @@ function Features(props: SectionProps) {
   </div>;
 }
 
-const initials = (name: string) => name.trim().split(/\s+/).slice(-2).map(part => part[0]?.toUpperCase() ?? '').join('') || 'R';
+export const initials = (name: string) => name.trim().split(/\s+/).slice(-2).map(part => part[0]?.toUpperCase() ?? '').join('') || 'R';
 
 function About({ section, set }: SectionProps) {
   const editing = useEditing();
@@ -199,12 +200,20 @@ export const formatDate = (iso: string | null, locale: string) => iso ? new Date
 export function PostCard({ post }: { post: BlogPostSummary }) {
   const editing = useEditing();
   const { locale } = useI18n();
+  const { t } = useI18n();
   const body = <>
-    <div className="lp-post-cover">{post.coverUrl ? <img src={post.coverUrl} alt="" loading="lazy" /> : <span><BookOpen size={30} aria-hidden="true" /></span>}</div>
+    <div className="lp-post-cover">{safeSrc(post.coverUrl) ? <img src={safeSrc(post.coverUrl)} alt="" loading="lazy" /> : <GeneratedCover slug={post.slug} title={post.title} />}</div>
     <div className="lp-post-body">
-      <time dateTime={post.publishedAt ?? undefined}>{formatDate(post.publishedAt, locale)}</time>
+      <div className="lp-post-meta">
+        <time dateTime={post.publishedAt ?? undefined}>{formatDate(post.publishedAt, locale)}</time>
+        <span><Eye size={13} aria-hidden="true" />{t('{count} lượt xem', { count: post.views.toLocaleString(locale) })}</span>
+      </div>
       <h3>{post.title}</h3>
       {post.excerpt && <p>{post.excerpt}</p>}
+      <div className="lp-post-foot">
+        {post.author && <span className="lp-post-author"><span className="lp-avatar" aria-hidden="true">{initials(post.author)}</span>{post.author}</span>}
+        <span className="lp-post-comments"><MessageSquare size={13} aria-hidden="true" />{post.commentCount}</span>
+      </div>
     </div>
   </>;
   return editing ? <div className="lp-post">{body}</div> : <Link className="lp-post lp-reveal" to={`/blog/${post.slug}`}>{body}</Link>;

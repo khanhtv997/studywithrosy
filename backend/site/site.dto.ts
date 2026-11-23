@@ -24,6 +24,7 @@ const blockSchema = z.object({
 
 export const blogPostSchema = z.object({
   title: z.string().trim().min(1, 'Title is required').max(200),
+  author: z.string().trim().max(120).optional(),
   slug: z.string().trim().max(120).default(''),
   excerpt: z.string().trim().max(600).default(''),
   coverUrl: z.string().trim().max(1000).nullable().default(null),
@@ -47,3 +48,11 @@ export const contactSchema = z.object({
 });
 
 export const messageUpdateSchema = z.object({ read: z.boolean() });
+
+export const commentSchema = z.object({
+  name: z.string().trim().min(2, 'Name is required').max(80),
+  email: z.union([z.literal(''), z.string().trim().max(160).pipe(z.email('Email is not valid'))]).optional(),
+  content: z.string().trim().min(2, 'Comment is too short').max(2000),
+  website: z.string().max(200).optional(),
+});
+export const commentUpdateSchema = z.object({ hidden: z.boolean() });

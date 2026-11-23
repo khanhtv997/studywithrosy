@@ -195,7 +195,7 @@ export function isChoiceQuestion(question: Pick<Question, 'type' | 'options'>): 
   return (question.type === 'multiple_choice' || question.type === 'reading_comprehension') && !!question.options?.length;
 }
 
-export type NotificationType = 'assessment_published' | 'submission_received' | 'submission_reviewed' | 'assessment_shared' | 'account_pending' | 'account_approved' | 'contact_message';
+export type NotificationType = 'assessment_published' | 'submission_received' | 'submission_reviewed' | 'assessment_shared' | 'account_pending' | 'account_approved' | 'contact_message' | 'blog_comment';
 
 /** A teacher or admin, as other teachers see them (for sharing and class assignment). */
 export interface StaffMember {
