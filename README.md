@@ -112,3 +112,13 @@ Trên màn hình ≥ 1024px, nút **Thu gọn** ở cuối sidebar chuyển sang
 
 - Các bảng Chấm bài, Đề thi, Học sinh và Tài khoản lấy từng trang từ API (`GET /api/submissions/page`, `/assessments/page`, `/students/page`, `/admin/users/page` với `page`, `pageSize` 10/20/50/100, `q` và bộ lọc). Lọc, đếm theo tab và phân trang chạy bằng SQL; frontend dùng hook `useServerPage` và tự tải lại sau mỗi thao tác sửa dữ liệu.
 - Phân tích: `GET /api/analytics/assessments/:id?classId=` (câu sai nhiều, chủ điểm yếu, so sánh giữa các lớp) và `GET /api/analytics/classes/:id?page=` (các đề của một lớp). Logic tính nằm ở `shared/analytics.ts`, dùng chung cho cả hai phía.
+
+## Trang giới thiệu và blog
+
+- `/` là landing page công khai: giới thiệu nền tảng, về cô Rosy, bài viết mới, hợp tác & liên hệ (form để lại thông tin). Nút **Đăng nhập** / **Trải nghiệm ngay** dẫn tới `/login`. `/blog` và `/blog/:slug` là blog.
+- Quản trị viên sửa mọi thứ ở menu **Trang giới thiệu** (`/admin/site`):
+  - **Chỉnh sửa trang** (`/admin/site/edit`): trang hiện như ngoài; bấm vào chữ để sửa, đổi ảnh, kéo thả hoặc ↑↓ để sắp xếp khối và các mục trong khối; ẩn, nhân bản, xoá, thêm khối; Hoàn tác (Ctrl+Z), Lưu (Ctrl+S).
+  - **Blog**: viết bài trực tiếp (đoạn văn, tiêu đề, danh sách, trích dẫn, ảnh; kéo thả để đổi thứ tự), bản nháp / đã đăng, đường dẫn tự lấy theo tiêu đề.
+  - **Liên hệ**: tin nhắn từ form; quản trị viên nhận thông báo khi có tin mới.
+- Nội dung lưu trong `site_content`, `blog_posts`; ảnh tải lên (PNG/JPG/WEBP/GIF, ≤ 4 MB) trong `site_assets`; tin nhắn trong `contact_messages`. Lần đầu mở trang, nội dung mặc định và bài giới thiệu cô Rosy được tạo sẵn.
+- Form liên hệ có trường bẫy bot và giới hạn 5 tin/giờ cho mỗi địa chỉ IP (nginx cần gửi `X-Real-IP`).

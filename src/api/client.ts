@@ -5,6 +5,7 @@ import type {
   AssessmentShareInfo, CopyAssessmentInput, SharedAssessmentSummary, SharedAssessmentView, StaffMember, UpdateClassInput,
   AssessmentAnalytics, AssessmentPage, ClassAnalytics, StudentPage, SubmissionPage, UserPage, AiSuggestion, AiSuggestionResult, ReviewAnnotations,
   Approval, AuthConfig, GoogleLoginResult, ProfileInput, RegisterInput, RegisterResult,
+  BlogPost, BlogPostInput, BlogPostSummary, ContactMessage, ContactMessageInput, SiteContent, UploadedAsset,
 } from '../types';
 
 export interface BootstrapData {
@@ -95,6 +96,25 @@ export async function downloadFile(path: string, fallbackName: string) {
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+
+/** Public website and its editor. */
+export const siteApi = {
+  content: () => apiRequest<SiteContent>('site'),
+  posts: (limit?: number) => apiRequest<BlogPostSummary[]>(`site/posts${limit ? `?limit=${limit}` : ''}`),
+  post: (slug: string) => apiRequest<BlogPost>(`site/posts/${encodeURIComponent(slug)}`),
+  contact: (data: ContactMessageInput) => apiRequest<{ success: boolean }>('site/contact', 'POST', data),
+
+  saveContent: (content: SiteContent) => apiRequest<SiteContent>('site/admin/content', 'PUT', { sections: content.sections }),
+  adminPosts: () => apiRequest<BlogPostSummary[]>('site/admin/posts'),
+  adminPost: (id: string) => apiRequest<BlogPost>(`site/admin/posts/${encodeURIComponent(id)}`),
+  createPost: () => apiRequest<BlogPost>('site/admin/posts', 'POST'),
+  savePost: (id: string, data: BlogPostInput) => apiRequest<BlogPost>(`site/admin/posts/${encodeURIComponent(id)}`, 'PUT', data),
+  deletePost: (id: string) => apiRequest<{ success: boolean }>(`site/admin/posts/${encodeURIComponent(id)}`, 'DELETE'),
+  uploadImage: (mime: string, data: string) => apiRequest<UploadedAsset>('site/admin/assets', 'POST', { mime, data }),
+  messages: () => apiRequest<ContactMessage[]>('site/admin/messages'),
+  markMessage: (id: string, read: boolean) => apiRequest<{ success: boolean }>(`site/admin/messages/${encodeURIComponent(id)}`, 'PATCH', { read }),
+  deleteMessage: (id: string) => apiRequest<{ success: boolean }>(`site/admin/messages/${encodeURIComponent(id)}`, 'DELETE'),
+};
 
 export const eduApi = {
   login: (email: string, password: string) => apiRequest<{ accessToken: string; user: AppUser }>('auth/login', 'POST', { email, password }),

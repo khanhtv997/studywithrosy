@@ -21,6 +21,10 @@ import { AiKeysPage } from './pages/AiKeysPage';
 import { StudentPage } from './pages/StudentPage';
 import { SharedAssessmentPage } from './pages/SharedAssessmentPage';
 import { AssessmentReviewPage } from './pages/AssessmentReviewPage';
+import { BlogListPage, BlogPostPage, LandingPage } from './site/pages';
+import { SiteAdminPage } from './site/admin/SiteAdminPage';
+import { SiteEditorPage } from './site/admin/SiteEditorPage';
+import { BlogEditorPage } from './site/admin/BlogEditorPage';
 import type { AppUser } from './types';
 
 function AppLoading() {
@@ -57,11 +61,15 @@ function RequireRole({ roles }: { roles: AppUser['role'][] }) {
 
 function HomeRedirect() {
   const { currentUser } = useApp();
-  return <Navigate to={currentUser ? homeFor(currentUser.role) : '/login'} replace />;
+  return <Navigate to={currentUser ? homeFor(currentUser.role) : '/'} replace />;
 }
 
 function AppRoutes() {
   return <Routes>
+    {/* Public website: the landing page and the blog, for everyone. */}
+    <Route path="/" element={<LandingPage />} />
+    <Route path="/blog" element={<BlogListPage />} />
+    <Route path="/blog/:slug" element={<BlogPostPage />} />
     <Route path="/login" element={<LoginRoute />} />
     <Route path="/register" element={<LoginRoute mode="register" />} />
     <Route element={<RequireAuth />}>
@@ -80,6 +88,7 @@ function AppRoutes() {
         <Route element={<RequireRole roles={['admin']} />}>
           <Route path="/admin/users" element={<UsersPage />} />
           <Route path="/admin/ai-keys" element={<AiKeysPage />} />
+          <Route path="/admin/site" element={<SiteAdminPage />} />
         </Route>
         <Route element={<RequireRole roles={['student']} />}>
           <Route path="/student" element={<StudentPage />} />
@@ -93,6 +102,10 @@ function AppRoutes() {
         <Route element={<RequireRole roles={['admin', 'teacher']} />}>
           <Route path="/assessments/:assessmentId/preview" element={<AssessmentPreviewPage />} />
           <Route path="/assessments/:assessmentId/review" element={<AssessmentReviewPage />} />
+        </Route>
+        <Route element={<RequireRole roles={['admin']} />}>
+          <Route path="/admin/site/edit" element={<SiteEditorPage />} />
+          <Route path="/admin/site/blog/:postId" element={<BlogEditorPage />} />
         </Route>
       </Route>
     </Route>

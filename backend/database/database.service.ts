@@ -130,6 +130,45 @@ const migrations = [
   // Why and when an admin locked an account (shown to the admin and to the user at sign-in).
   `ALTER TABLE users ADD COLUMN locked_reason text;
   ALTER TABLE users ADD COLUMN locked_at timestamptz;`,
+  // The public website: landing page content, blog posts, uploaded images and contact-form messages.
+  `CREATE TABLE site_content (
+    key text PRIMARY KEY,
+    data jsonb NOT NULL,
+    updated_by text REFERENCES users(id) ON DELETE SET NULL,
+    updated_at timestamptz NOT NULL DEFAULT now()
+  );
+  CREATE TABLE blog_posts (
+    id text PRIMARY KEY,
+    slug text NOT NULL UNIQUE,
+    title text NOT NULL,
+    excerpt text NOT NULL DEFAULT '',
+    cover_url text,
+    blocks jsonb NOT NULL DEFAULT '[]'::jsonb,
+    published boolean NOT NULL DEFAULT false,
+    published_at timestamptz,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now()
+  );
+  CREATE INDEX idx_blog_posts_published ON blog_posts(published_at DESC) WHERE published;
+  CREATE TABLE site_assets (
+    id text PRIMARY KEY,
+    mime text NOT NULL,
+    data bytea NOT NULL,
+    size integer NOT NULL,
+    created_by text REFERENCES users(id) ON DELETE SET NULL,
+    created_at timestamptz NOT NULL DEFAULT now()
+  );
+  CREATE TABLE contact_messages (
+    id text PRIMARY KEY,
+    name text NOT NULL,
+    contact text NOT NULL,
+    organization text NOT NULL DEFAULT '',
+    kind text NOT NULL CHECK (kind IN ('partnership', 'study', 'other')),
+    message text NOT NULL,
+    read_at timestamptz,
+    created_at timestamptz NOT NULL DEFAULT now()
+  );
+  CREATE INDEX idx_contact_messages_created ON contact_messages(created_at DESC);`,
 ];
 
 @Injectable()

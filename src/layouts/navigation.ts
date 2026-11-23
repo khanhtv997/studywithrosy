@@ -1,4 +1,4 @@
-import { BarChart3, BookOpenText, ClipboardCheck, FileText, GraduationCap, Home, School, UserRoundCog, KeyRound } from 'lucide-react';
+import { BarChart3, BookOpenText, ClipboardCheck, FileText, Globe, GraduationCap, Home, School, UserRoundCog, KeyRound } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { AppUser } from '../types';
 
@@ -20,6 +20,7 @@ export const teacherNav: AppNavItem[] = [
 export const adminNav: AppNavItem[] = [
   { path: '/admin/users', label: 'Tài khoản', title: 'Tài khoản & phân quyền', icon: UserRoundCog },
   { path: '/admin/ai-keys', label: 'Khoá API AI', title: 'Khoá API AI', icon: KeyRound },
+  { path: '/admin/site', label: 'Trang giới thiệu', title: 'Trang giới thiệu & blog', icon: Globe },
 ];
 
 export const studentNav: AppNavItem[] = [

@@ -4,6 +4,7 @@ import enComposer from './en/composer';
 import enCore from './en/core';
 import enRoster from './en/roster';
 import enSharing from './en/sharing';
+import enSite from './en/site';
 import enStudentAdmin from './en/student-admin';
 import viServer from './vi-server';
 
@@ -15,7 +16,7 @@ import viServer from './vi-server';
 export type Lang = 'vi' | 'en';
 export type Vars = Record<string, string | number>;
 
-const en: Record<string, string> = { ...enCore, ...enComposer, ...enAssessments, ...enRoster, ...enStudentAdmin, ...enSharing };
+const en: Record<string, string> = { ...enCore, ...enComposer, ...enAssessments, ...enRoster, ...enStudentAdmin, ...enSharing, ...enSite };
 // Server messages are mostly English; in Vietnamese mode they are mapped to Vietnamese.
 const vi: Record<string, string> = viServer;
 

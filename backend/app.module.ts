@@ -13,6 +13,7 @@ import { UsersModule } from './users/users.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { HealthController } from './health/health.controller';
 import { AnalyticsModule } from './analytics/analytics.module';
+import { SiteModule } from './site/site.module';
 
-@Module({ imports: [DatabaseModule, UsersModule, AuthModule, ClassesModule, StudentsModule, AssessmentsModule, SubmissionsModule, BootstrapModule, AiModule, NotificationsModule, AnalyticsModule], controllers: [HealthController], providers: [{ provide: APP_GUARD, useClass: JwtAuthGuard }, { provide: APP_GUARD, useClass: RolesGuard }] })
+@Module({ imports: [DatabaseModule, UsersModule, AuthModule, ClassesModule, StudentsModule, AssessmentsModule, SubmissionsModule, BootstrapModule, AiModule, NotificationsModule, AnalyticsModule, SiteModule], controllers: [HealthController], providers: [{ provide: APP_GUARD, useClass: JwtAuthGuard }, { provide: APP_GUARD, useClass: RolesGuard }] })
 export class AppModule {}
