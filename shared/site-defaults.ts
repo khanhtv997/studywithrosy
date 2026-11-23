@@ -45,7 +45,7 @@ export function newSection(type: SiteSectionType): SiteSection {
       eyebrow: 'Về cô Rosy',
       title: 'Người đồng hành cùng các em trên hành trình tiếng Anh',
       name: 'Nguyễn Thị Tuyết Nhung',
-      role: 'Giáo viên tiếng Anh · IELTS 8.0',
+      role: 'Giáo viên Tiếng Anh · IELTS 8.0',
       photo: '',
       paragraphs: [
         item({ text: 'Cô Rosy (Nguyễn Thị Tuyết Nhung) tốt nghiệp loại Giỏi khoa Ngôn ngữ Anh, Trường Đại học Ngoại ngữ, và đạt IELTS 8.0 overall.' }),

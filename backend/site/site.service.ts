@@ -4,11 +4,14 @@ import { DatabaseService } from '../database/database.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { validate } from '../common/validate';
 import type { AppUser } from '../../shared/types';
-import type { BlogPost, BlogPostSummary, ContactMessage, SiteContent, UploadedAsset } from '../../shared/site';
+import type { BlogPost, BlogPostInput, BlogPostSummary, ContactMessage, SiteContent, UploadedAsset } from '../../shared/site';
 import { defaultBlogPost, defaultSiteContent } from '../../shared/site-defaults';
+import { blogPack } from '../../shared/blog-pack';
 import { assetSchema, blogPostSchema, contactSchema, messageUpdateSchema, siteContentSchema } from './site.dto';
 
 const LANDING = 'landing';
+/** Marks that the first pack of blog posts has been added (see shared/blog-pack.ts). */
+const BLOG_PACK = 'blog-pack-1';
 const MAX_ASSET_BYTES = 4 * 1024 * 1024;
 /** Contact form: at most this many messages per address per hour (kept in memory). */
 const CONTACT_LIMIT = 5;
@@ -42,19 +45,31 @@ export class SiteService {
     @Inject(NotificationsService) private readonly notifications: NotificationsService,
   ) {}
 
-  /** The first time the site is used: the default landing page and the introduction post. */
+  /**
+   * The first time the site is used: the default landing page and the introduction post. Each
+   * pack of ready-made blog posts is added once (marked by its own key), so posts an admin
+   * deletes later do not come back.
+   */
   private ensureSeeded() {
     this.seeded ??= this.db.transaction(async () => {
       const inserted = await this.db.query(`INSERT INTO site_content (key, data) VALUES ($1, $2::jsonb) ON CONFLICT DO NOTHING RETURNING key`,
         [LANDING, JSON.stringify(defaultSiteContent())]);
-      if (!inserted.length) return;
-      const post = defaultBlogPost();
-      await this.db.query(
-        `INSERT INTO blog_posts (id, slug, title, excerpt, cover_url, blocks, published, published_at)
-         VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, CASE WHEN $7 THEN now() END) ON CONFLICT DO NOTHING`,
-        [`post-${randomUUID()}`, post.slug, post.title, post.excerpt, post.coverUrl, JSON.stringify(post.blocks), post.published]);
+      if (inserted.length) await this.insertPosts([defaultBlogPost()], 0);
+      const pack = await this.db.query(`INSERT INTO site_content (key, data) VALUES ($1, '{}'::jsonb) ON CONFLICT DO NOTHING RETURNING key`, [BLOG_PACK]);
+      if (pack.length) await this.insertPosts(blogPack(), 1);
     }).catch(error => { this.seeded = null; throw error; });
     return this.seeded;
+  }
+
+  /** Published posts, dated a few days apart (the first is the newest); a slug already in use is skipped. */
+  private async insertPosts(posts: BlogPostInput[], firstDaysAgo: number) {
+    for (const [index, post] of posts.entries()) {
+      await this.db.query(
+        `INSERT INTO blog_posts (id, slug, title, excerpt, cover_url, blocks, published, published_at, created_at, updated_at)
+         VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, now() - make_interval(days => $8), now() - make_interval(days => $8), now() - make_interval(days => $8))
+         ON CONFLICT (slug) DO NOTHING`,
+        [`post-${randomUUID()}`, post.slug, post.title, post.excerpt, post.coverUrl, JSON.stringify(post.blocks), post.published, firstDaysAgo + index * 3]);
+    }
   }
 
   // ---------- Landing page ----------
