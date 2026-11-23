@@ -8,6 +8,7 @@ import { siteApi } from '../api/client';
 import { useI18n } from '../i18n';
 import type { BlogPostSummary, SiteItem, SiteSection, SiteSectionType } from '../types';
 import { EditableImage, ItemList, safeHref, Text, useEditing } from './editing';
+import { CountUp, useTilt } from './motion';
 import { ContactForm } from './ContactForm';
 
 export const ICONS: Record<string, LucideIcon> = {
@@ -56,21 +57,30 @@ function ItemIcon({ name, onChange, fallback = 'star' }: { name: string | undefi
   </span>;
 }
 
-const SectionHead = ({ section, set, center = true }: SectionProps & { center?: boolean }) => <div className={`lp-head ${center ? 'is-center' : ''}`}>
+const SectionHead = ({ section, set, center = true }: SectionProps & { center?: boolean }) => <div className={`lp-head lp-reveal ${center ? 'is-center' : ''}`}>
   <Text as="span" className="lp-eyebrow" value={text(section, 'eyebrow')} onChange={v => set({ eyebrow: v })} placeholder="Nhãn nhỏ" />
   <Text as="h2" className="lp-title" value={text(section, 'title')} onChange={v => set({ title: v })} placeholder="Tiêu đề" />
+  <span className="lp-ornament" aria-hidden="true"><i />✦<i /></span>
   <Text as="p" className="lp-subtitle" value={text(section, 'subtitle')} onChange={v => set({ subtitle: v })} placeholder="Mô tả ngắn" multiline />
 </div>;
 
+/** A hand-drawn stroke under the hero's highlighted words; it draws itself when the page opens. */
+const Scribble = () => <svg className="lp-scribble" viewBox="0 0 300 24" preserveAspectRatio="none" aria-hidden="true">
+  <path d="M4 16 C 58 6, 118 5, 168 11 S 252 20, 296 8" />
+</svg>;
+
 function Hero({ section, set, nextAnchor }: SectionProps) {
   const editing = useEditing();
+  const tilt = useTilt<HTMLDivElement>(!editing);
   return <div className="lp-hero">
+    <span className="lp-hero-orb lp-hero-orb-1" aria-hidden="true" />
+    <span className="lp-hero-orb lp-hero-orb-2" aria-hidden="true" />
     <div className="lp-container lp-hero-grid">
       <div className="lp-hero-copy">
         <Text as="span" className="lp-pill" value={text(section, 'eyebrow')} onChange={v => set({ eyebrow: v })} placeholder="Nhãn nhỏ" />
         <h1 className="lp-hero-title">
           <Text value={text(section, 'title')} onChange={v => set({ title: v })} placeholder="Tiêu đề" />{' '}
-          <Text className="lp-gradient-text" value={text(section, 'highlight')} onChange={v => set({ highlight: v })} placeholder="Phần nổi bật" />
+          <span className="lp-highlight"><Text className="lp-gradient-text" value={text(section, 'highlight')} onChange={v => set({ highlight: v })} placeholder="Phần nổi bật" /><Scribble /></span>
         </h1>
         <Text as="p" className="lp-hero-sub" value={text(section, 'subtitle')} onChange={v => set({ subtitle: v })} placeholder="Giới thiệu ngắn" multiline />
         <div className="lp-hero-actions">
@@ -83,7 +93,7 @@ function Hero({ section, set, nextAnchor }: SectionProps) {
           make={() => ({ text: 'Điểm nổi bật mới' })} addLabel="Thêm điểm nổi bật"
           render={(item, update) => <><CheckCircle2 size={17} aria-hidden="true" /><Text value={item.text} onChange={v => update({ text: v })} /></>} />
       </div>
-      <div className="lp-hero-visual">
+      <div className="lp-hero-visual" ref={tilt}>
         <EditableImage value={text(section, 'image')} onChange={v => set({ image: v })} alt="" className="lp-hero-image" fallback={<HeroArt />} />
       </div>
     </div>
@@ -95,6 +105,7 @@ function HeroArt() {
   return <div className="lp-hero-art" aria-hidden="true">
     <div className="lp-art-glow" />
     <div className="lp-art-card lp-art-main">
+      <span className="lp-tape" />
       <div className="lp-art-head"><span className="lp-art-logo"><BookOpen size={18} /></span><span className="lp-art-lines"><i /><i /></span></div>
       <p className="lp-art-q">She ____ to school every day.</p>
       <div className="lp-art-option"><b>A</b> go</div>
@@ -102,6 +113,7 @@ function HeroArt() {
       <div className="lp-art-option"><b>C</b> going</div>
     </div>
     <div className="lp-art-card lp-art-float lp-art-score"><span className="lp-art-badge"><Award size={18} /></span><span><strong>9.5 / 10</strong><small>Bài kiểm tra Unit 3</small></span></div>
+    <div className="lp-art-stamp"><span>A+</span><small>Excellent</small></div>
     <div className="lp-art-card lp-art-float lp-art-note"><span className="lp-art-badge is-pink"><MessageCircle size={17} /></span><span><strong>Cô nhận xét</strong><small>Em tiến bộ rất nhiều!</small></span></div>
   </div>;
 }
@@ -111,7 +123,7 @@ function Features(props: SectionProps) {
   return <div className="lp-section">
     <div className="lp-container">
       <SectionHead {...props} />
-      <ItemList items={list(section, 'items')} onChange={v => set({ items: v })} className="lp-feature-grid" itemClassName="lp-feature"
+      <ItemList items={list(section, 'items')} onChange={v => set({ items: v })} className="lp-feature-grid" itemClassName="lp-feature lp-reveal"
         make={() => ({ icon: 'star', title: 'Tính năng mới', text: 'Mô tả tính năng.' })} addLabel="Thêm tính năng" max={12}
         render={(item, update) => <>
           <ItemIcon name={item.icon} onChange={icon => update({ icon })} />
@@ -129,7 +141,9 @@ function About({ section, set }: SectionProps) {
   const name = text(section, 'name');
   return <div className="lp-section lp-about">
     <div className="lp-container lp-about-grid">
-      <div className="lp-about-photo-wrap">
+      <div className="lp-about-photo-wrap lp-reveal">
+        <span className="lp-tape lp-tape-left" aria-hidden="true" />
+        <span className="lp-tape lp-tape-right" aria-hidden="true" />
         <EditableImage value={text(section, 'photo')} onChange={v => set({ photo: v })} alt={name} className="lp-about-photo"
           fallback={<div className="lp-about-photo lp-about-initials" aria-hidden="true"><span>{initials(name)}</span></div>} />
         <div className="lp-about-card">
@@ -137,10 +151,11 @@ function About({ section, set }: SectionProps) {
           <Text as="span" value={text(section, 'role')} onChange={v => set({ role: v })} placeholder="Vai trò" />
         </div>
       </div>
-      <div>
+      <div className="lp-reveal">
         <div className="lp-head">
           <Text as="span" className="lp-eyebrow" value={text(section, 'eyebrow')} onChange={v => set({ eyebrow: v })} placeholder="Nhãn nhỏ" />
           <Text as="h2" className="lp-title" value={text(section, 'title')} onChange={v => set({ title: v })} placeholder="Tiêu đề" />
+          <span className="lp-ornament" aria-hidden="true"><i />✦<i /></span>
         </div>
         <ItemList items={list(section, 'paragraphs')} onChange={v => set({ paragraphs: v })} className="lp-about-text" max={10}
           make={() => ({ text: '' })} addLabel="Thêm đoạn văn"
@@ -148,7 +163,7 @@ function About({ section, set }: SectionProps) {
         <ItemList items={list(section, 'highlights')} onChange={v => set({ highlights: v })} className="lp-stats" itemClassName="lp-stat" max={6}
           make={() => ({ value: '10+', label: 'Thành tích' })} addLabel="Thêm con số"
           render={(item, update) => <>
-            <Text as="strong" value={item.value} onChange={v => update({ value: v })} placeholder="Con số" />
+            {editing ? <Text as="strong" value={item.value} onChange={v => update({ value: v })} placeholder="Con số" /> : <CountUp value={item.value} />}
             <Text as="span" value={item.label} onChange={v => update({ label: v })} placeholder="Mô tả" />
           </>} />
         <div className="lp-hobbies">
@@ -192,7 +207,7 @@ export function PostCard({ post }: { post: BlogPostSummary }) {
       {post.excerpt && <p>{post.excerpt}</p>}
     </div>
   </>;
-  return editing ? <div className="lp-post">{body}</div> : <Link className="lp-post" to={`/blog/${post.slug}`}>{body}</Link>;
+  return editing ? <div className="lp-post">{body}</div> : <Link className="lp-post lp-reveal" to={`/blog/${post.slug}`}>{body}</Link>;
 }
 
 function Blog(props: SectionProps) {
@@ -232,7 +247,7 @@ function Contact(props: SectionProps) {
   const fields = CONTACT_FIELDS.filter(field => editing || text(section, field.key));
   return <div className="lp-section lp-contact">
     <div className="lp-container lp-contact-grid">
-      <div>
+      <div className="lp-reveal">
         <SectionHead {...props} center={false} />
         <div className="lp-partner">
           <Text as="h3" value={text(section, 'partnerTitle')} onChange={v => set({ partnerTitle: v })} placeholder="Hợp tác" />
@@ -254,7 +269,7 @@ function Contact(props: SectionProps) {
           })}
         </ul>}
       </div>
-      <div className="lp-form-card">
+      <div className="lp-form-card lp-reveal">
         <Text as="h3" value={text(section, 'formTitle')} onChange={v => set({ formTitle: v })} placeholder="Để lại thông tin liên hệ" />
         <ContactForm disabled={editing} />
       </div>
@@ -265,7 +280,9 @@ function Contact(props: SectionProps) {
 function Cta({ section, set }: SectionProps) {
   return <div className="lp-section lp-cta-wrap">
     <div className="lp-container">
-      <div className="lp-cta">
+      <div className="lp-cta lp-reveal">
+        <span className="lp-cta-ring lp-cta-ring-1" aria-hidden="true" />
+        <span className="lp-cta-ring lp-cta-ring-2" aria-hidden="true" />
         <Text as="h2" value={text(section, 'title')} onChange={v => set({ title: v })} placeholder="Tiêu đề" />
         <Text as="p" value={text(section, 'text')} onChange={v => set({ text: v })} placeholder="Nội dung" multiline />
         <Action to="/login" variant="light"><Text value={text(section, 'buttonLabel')} onChange={v => set({ buttonLabel: v })} placeholder="Trải nghiệm ngay" /><ArrowRight size={18} aria-hidden="true" /></Action>

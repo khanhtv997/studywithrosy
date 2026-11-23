@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { ArrowLeft, BookOpen } from 'lucide-react';
 import { siteApi } from '../api/client';
@@ -7,6 +7,7 @@ import type { BlogPost } from '../types';
 import { anchorOf, PostCard, SectionView, usePosts } from './sections';
 import { SiteFooter, SiteHeader, useSiteContent } from './SiteChrome';
 import { BlogArticle } from './BlogArticle';
+import { Ribbon, ScrollProgress, useReveal } from './motion';
 
 /** Sets the browser tab title while a page is open. */
 function useTitle(title: string) {
@@ -16,6 +17,8 @@ function useTitle(title: string) {
 /** The home page (/): what the admin built in "Trang giới thiệu". */
 export function LandingPage() {
   const content = useSiteContent();
+  const root = useRef<HTMLDivElement>(null);
+  useReveal(root, !!content);
   useTitle('EduPath · Study with Rosy');
   // Opening /#lien-he scrolls to that section once the content is there.
   useEffect(() => {
@@ -24,11 +27,17 @@ export function LandingPage() {
   }, [content]);
   if (!content) return <div className="lp-page"><div className="lp-loading" role="status" /></div>;
   const sections = content.sections.filter(section => section.visible);
-  return <div className="lp-page">
+  // A moving strip after the hero repeats the feature names.
+  const features = sections.find(section => section.type === 'features');
+  const words = Array.isArray(features?.data.items) ? features.data.items.map(item => item.title ?? '') : [];
+  return <div className="lp-page" ref={root}>
+    <ScrollProgress />
     <SiteHeader sections={content.sections} />
     <main id="main-content">
-      {sections.map((section, index) => <SectionView key={section.id} section={section} set={() => {}}
-        nextAnchor={sections[index + 1] ? anchorOf(sections[index + 1]) : undefined} />)}
+      {sections.map((section, index) => <div key={section.id} className="lp-flow">
+        <SectionView section={section} set={() => {}} nextAnchor={sections[index + 1] ? anchorOf(sections[index + 1]) : undefined} />
+        {section.type === 'hero' && <Ribbon words={words} />}
+      </div>)}
     </main>
     <SiteFooter sections={content.sections} />
   </div>;
@@ -38,9 +47,12 @@ export function BlogListPage() {
   const content = useSiteContent();
   const posts = usePosts();
   const { t } = useI18n();
+  const root = useRef<HTMLDivElement>(null);
+  useReveal(root, posts !== null);
   useTitle(`${t('Blog')} · Study with Rosy`);
   const sections = content?.sections ?? [];
-  return <div className="lp-page">
+  return <div className="lp-page" ref={root}>
+    <ScrollProgress />
     <SiteHeader sections={sections} onLanding={false} />
     <main id="main-content" className="lp-section lp-blog-page">
       <div className="lp-container">
@@ -71,6 +83,7 @@ export function BlogPostPage() {
   useTitle(post ? `${post.title} · Study with Rosy` : 'Study with Rosy');
   const sections = content?.sections ?? [];
   return <div className="lp-page">
+    <ScrollProgress />
     <SiteHeader sections={sections} onLanding={false} />
     <main id="main-content" className="lp-section lp-article-page">
       <div className="lp-container lp-narrow">

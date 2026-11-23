@@ -133,3 +133,8 @@
 @media (prefers-reduced-motion: reduce) {
   .se-frame, .se-frame-bar, .se-add-toggle, .ed-text, .ed-item-tools { transition: none; }
 }
+
+/* While editing, everything stays still and in place (no entrance animations). */
+.lp-page.se-canvas .lp-hero-copy > *, .lp-page.se-canvas .lp-hero-visual, .lp-page.se-canvas .lp-article,
+.lp-page.se-canvas .lp-art-stamp, .lp-page.se-canvas .lp-scribble path { animation: none; }
+.lp-page.se-canvas .ed-text:focus { outline-color: var(--lp-brand, #a84a55); background: rgba(201, 118, 122, .08); }

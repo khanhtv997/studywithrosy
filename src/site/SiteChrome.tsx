@@ -11,6 +11,9 @@ import type { SiteContent, SiteSection } from '../types';
 import { defaultSiteContent } from '../../shared/site-defaults';
 import { anchorOf, CONTACT_FIELDS } from './sections';
 import { safeHref } from './editing';
+import '@fontsource/playfair-display/600.css';
+import '@fontsource/playfair-display/700.css';
+import '@fontsource/playfair-display/600-italic.css';
 import './site.css';
 
 /** The landing page content, loaded once per visit; the default page if the server cannot be reached. */
