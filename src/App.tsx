@@ -13,6 +13,7 @@ import { StudentsPage } from './pages/StudentsPage';
 import { StudentImportPage } from './pages/StudentImportPage';
 import { AssessmentsPage } from './pages/AssessmentsPage';
 import { NewAssessmentPage } from './pages/NewAssessmentPage';
+import { EditAssessmentPage } from './pages/EditAssessmentPage';
 import { AssessmentPreviewPage } from './pages/AssessmentPreviewPage';
 import { GradingPage } from './pages/GradingPage';
 import { AnalyticsPage } from './pages/AnalyticsPage';
@@ -81,6 +82,7 @@ function AppRoutes() {
           <Route path="/students/import" element={<StudentImportPage />} />
           <Route path="/assessments" element={<AssessmentsPage />} />
           <Route path="/assessments/new" element={<NewAssessmentPage />} />
+          <Route path="/assessments/:assessmentId/edit" element={<EditAssessmentPage />} />
           <Route path="/grading" element={<GradingPage />} />
           <Route path="/analytics" element={<AnalyticsPage />} />
           <Route path="/shared/:key" element={<SharedAssessmentPage />} />

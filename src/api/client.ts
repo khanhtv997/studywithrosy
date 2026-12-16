@@ -163,6 +163,9 @@ export const eduApi = {
   updateClass: (id: string, data: UpdateClassInput) => apiRequest<ClassRoom>(`classes/${encodeURIComponent(id)}`, 'PATCH', data),
   staff: () => apiRequest<StaffMember[]>('staff'),
   createStudent: (data: CreateStudentInput) => apiRequest<Student>('students', 'POST', data),
+  updateStudent: (id: string, data: Partial<CreateStudentInput>) => apiRequest<Student>(`students/${encodeURIComponent(id)}`, 'PATCH', data),
+  deleteStudents: (ids: string[]) => apiRequest<{ deleted: number }>('students/bulk-delete', 'POST', { ids }),
+  moveStudents: (ids: string[], classId: string) => apiRequest<{ moved: number }>('students/bulk-move', 'POST', { ids, classId }),
   downloadStudentTemplate: () => downloadFile('students/import/template', 'mau-danh-sach-hoc-sinh.xlsx'),
   previewStudentImport: (classId: string, fileBase64: string, createAccounts: boolean) =>
     apiRequest<StudentImportPreview>('students/import/preview', 'POST', { classId, fileBase64, createAccounts }),

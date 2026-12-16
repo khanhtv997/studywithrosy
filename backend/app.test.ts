@@ -189,6 +189,45 @@ test('Nest API persists the class, assessment and review workflow', { skip: !pro
     await request(`assessments/${original.data.id}/share-link`, 'DELETE');
     token = tokenB;
     assert.equal((await request(`assessments/shared/${link.data.linkToken}`)).status, 404);
+    // Editing, moving and deleting students stays inside the teacher's classes.
+    token = tokenA;
+    const pupil = await request('students', 'POST', { name: 'Pupil', code: 'PUP-1', email: '', classId: classA.data.id });
+    const pupil2 = await request('students', 'POST', { name: 'Pupil Two', code: 'PUP-2', email: '', classId: classA.data.id });
+    assert.equal(pupil.status, 201);
+    const edited = await request(`students/${pupil.data.id}`, 'PATCH', { name: 'Pupil One', email: 'pupil@example.com' });
+    assert.equal(edited.status, 200);
+    assert.equal(edited.data.name, 'Pupil One');
+    assert.equal(edited.data.code, 'PUP-1');
+    assert.equal((await request(`students/${pupil.data.id}`, 'PATCH', { code: 'PUP-2' })).status, 409);
+    assert.equal((await request(`students/${pupil.data.id}`, 'PATCH', { classId: classB.data.id })).status, 404);
+    assert.equal((await request('students/bulk-move', 'POST', { ids: [pupil.data.id], classId: classB.data.id })).status, 404);
+    token = tokenB;
+    assert.equal((await request(`students/${pupil.data.id}`, 'PATCH', { name: 'Nope' })).status, 404);
+    assert.equal((await request('students/bulk-delete', 'POST', { ids: [pupil.data.id] })).status, 404);
+    token = adminToken;
+    const pupilAccount = await request('admin/users', 'POST', { name: 'Pupil One', email: 'pupil@example.com', role: 'student', studentId: pupil.data.id, password: 'Student@123456' });
+    assert.equal(pupilAccount.status, 201);
+    assert.equal((await request(`students/${pupil.data.id}`, 'PATCH', { name: 'Pupil Renamed' })).status, 200);
+    assert.equal((await request('admin/users')).data.find((u: any) => u.id === pupilAccount.data.id).name, 'Pupil Renamed');
+    assert.deepEqual((await request('students/bulk-move', 'POST', { ids: [pupil.data.id, pupil2.data.id], classId: classB.data.id })).data, { moved: 2 });
+    let classesNow = (await request('bootstrap')).data.classes;
+    assert.equal(classesNow.find((c: any) => c.id === classA.data.id).studentCount, 0);
+    assert.equal(classesNow.find((c: any) => c.id === classB.data.id).studentCount, 2);
+    assert.deepEqual((await request('students/bulk-delete', 'POST', { ids: [pupil.data.id, pupil2.data.id] })).data, { deleted: 2 });
+    assert.equal((await request(`students/${pupil.data.id}`)).status, 404);
+    assert.equal((await request('admin/users')).data.some((u: any) => u.id === pupilAccount.data.id), false);
+    classesNow = (await request('bootstrap')).data.classes;
+    assert.equal(classesNow.find((c: any) => c.id === classB.data.id).studentCount, 0);
+    // Deleting a student also removes their submissions.
+    const leaver = await request('students', 'POST', { name: 'Leaver', code: 'LEAVE-1', email: '', classId: classroom.data.id });
+    await request('admin/users', 'POST', { name: 'Leaver', email: 'leaver@example.com', role: 'student', studentId: leaver.data.id, password: 'Student@123456' });
+    token = (await request('auth/login', 'POST', { email: 'leaver@example.com', password: 'Student@123456' })).data.accessToken;
+    const leaverSubmission = await request('submissions', 'POST', { assessmentId: assessment.data.id, studentId: leaver.data.id, answers: { 'q-test': 'A' }, timeSpentSeconds: 5 });
+    assert.equal(leaverSubmission.status, 201);
+    token = adminToken;
+    assert.deepEqual((await request(`students/${leaver.data.id}`, 'DELETE')).data, { deleted: 1 });
+    assert.equal((await request('bootstrap')).data.submissions.some((s: any) => s.id === leaverSubmission.data.id), false);
+
     token = adminToken;
     const users = await request('admin/users');
     assert.equal(users.status, 200);

@@ -7,7 +7,7 @@ import { visibleAssessmentSql } from '../assessments/visibility';
 import { ClassesService } from '../classes/classes.service';
 import { validate } from '../common/validate';
 import { DatabaseService } from '../database/database.service';
-import { createStudentSchema } from './students.dto';
+import { bulkDeleteStudentsSchema, bulkMoveStudentsSchema, createStudentSchema, updateStudentSchema } from './students.dto';
 
 const studentPageSchema = z.object({
   ...pageFields,
@@ -80,6 +80,70 @@ export class StudentsService {
     await this.db.transaction(async () => { await repo.insert(item); await this.classes.refreshStudentCount(data.classId); });
     return item;
   }
+  /** Changes name, code, email or class; a linked student account keeps its name in step. */
+  async update(id: string, body: unknown, user: AppUser) {
+    const data = validate(updateStudentSchema, body);
+    const old = await this.findOneFor(user, id);
+    if (data.classId && data.classId !== old.classId) await this.classes.findOneFor(user, data.classId);
+    const repo = this.db.repository<Student>('students');
+    if (data.code && data.code !== old.code && (await repo.where({ code: data.code })).some(s => s.id !== id)) throw new ConflictException('Student code already exists');
+    const item: Student = { ...old, ...data };
+    await this.db.transaction(async () => {
+      // class_id and code are real columns (foreign key, indexes), so they are written next to the JSON.
+      await this.db.query('UPDATE students SET class_id = $1, code = $2, data = $3::jsonb WHERE id = $4', [item.classId, item.code, JSON.stringify(item), id]);
+      if (item.name !== old.name) await this.db.query(`UPDATE users SET name = $1, updated_at = now() WHERE student_id = $2 AND role = 'student'`, [item.name, id]);
+      if (item.classId !== old.classId) for (const classId of [old.classId, item.classId]) await this.classes.refreshStudentCount(classId);
+    });
+    return item;
+  }
+
+  /** Moves several students to one class. */
+  async moveMany(body: unknown, user: AppUser) {
+    const { ids, classId } = validate(bulkMoveStudentsSchema, body);
+    await this.classes.findOneFor(user, classId);
+    const items = await this.findManyFor(user, ids);
+    const sources = new Set(items.map(s => s.classId));
+    await this.db.transaction(async () => {
+      await this.db.query(`UPDATE students SET class_id = $1, data = jsonb_set(data, '{classId}', to_jsonb($1::text)) WHERE id = ANY($2)`, [classId, items.map(s => s.id)]);
+      for (const id of new Set([...sources, classId])) await this.classes.refreshStudentCount(id);
+    });
+    return { moved: items.length };
+  }
+
+  async remove(id: string, user: AppUser) {
+    const item = await this.findOneFor(user, id);
+    await this.deleteStudents([item]);
+    return { deleted: 1 };
+  }
+
+  async removeMany(body: unknown, user: AppUser) {
+    const { ids } = validate(bulkDeleteStudentsSchema, body);
+    const items = await this.findManyFor(user, ids);
+    await this.deleteStudents(items);
+    return { deleted: items.length };
+  }
+
+  /** Every listed student must exist and be in the user's classes, or nothing happens. */
+  private async findManyFor(user: AppUser, ids: string[]) {
+    const unique = [...new Set(ids)];
+    const items = await this.db.repository<Student>('students').whereSql('id = ANY($1)', [unique]);
+    const scope = await this.classes.scopeFor(user);
+    if (items.length !== unique.length || (scope !== null && items.some(s => !scope.includes(s.classId)))) throw new NotFoundException('Student not found');
+    return items;
+  }
+
+  /** Removes the students with their submissions and their student accounts, which cannot work without them. */
+  private async deleteStudents(items: Student[]) {
+    if (!items.length) return;
+    const ids = items.map(s => s.id);
+    await this.db.transaction(async () => {
+      await this.db.query('DELETE FROM submissions WHERE student_id = ANY($1)', [ids]);
+      await this.db.query(`DELETE FROM users WHERE student_id = ANY($1) AND role = 'student'`, [ids]);
+      await this.db.query('DELETE FROM students WHERE id = ANY($1)', [ids]);
+      for (const classId of new Set(items.map(s => s.classId))) await this.classes.refreshStudentCount(classId);
+    });
+  }
+
   /** Recomputes average score and status from the student's published submissions. */
   async refreshStatistics(id: string) {
     const repo = this.db.repository<Student>('students');

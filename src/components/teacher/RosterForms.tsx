@@ -1,6 +1,7 @@
 import { TeacherChecklist } from './ClassTeachers';
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
+import type { ClassRoom, Student } from '../../types';
 import { useI18n } from '../../i18n';
 import { Button } from '../ui/Button';
 import { Modal } from '../ui/Modal';
@@ -36,25 +37,33 @@ function useFormSubmit(onDone: () => void) {
 const FormError = ({ message }: { message: string | null }) =>
   message ? <p role="alert" className="form-error">{message}</p> : null;
 
-export function ClassFormModal({ onClose }: { onClose: () => void }) {
-  const { addClass, currentUser } = useApp();
+/** Creates a class, or edits one when `classroom` is given. */
+export function ClassFormModal({ onClose, classroom }: { onClose: () => void; classroom?: ClassRoom }) {
+  const { addClass, updateClass, currentUser } = useApp();
   const { t } = useI18n();
-  const [form, setForm] = useState({ name: '', grade: 'Lớp 9 (THCS)', code: '', academicYear: currentAcademicYear(), description: '' });
-  const [teacherIds, setTeacherIds] = useState<string[]>([]);
+  const [form, setForm] = useState(classroom
+    ? { name: classroom.name, grade: classroom.grade, code: classroom.code, academicYear: classroom.academicYear, description: classroom.description ?? '' }
+    : { name: '', grade: 'Lớp 9 (THCS)', code: '', academicYear: currentAcademicYear(), description: '' });
+  const [teacherIds, setTeacherIds] = useState<string[]>(classroom?.teacherIds ?? []);
   const isAdmin = currentUser?.role === 'admin';
   const { saving, error, submit } = useFormSubmit(onClose);
   const set = (key: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setForm({ ...form, [key]: e.target.value });
-  const gradeOptions = GRADE_OPTIONS.map(o => ({ value: o.value, label: t(o.label) }));
+  // A stored grade outside the list (older data) stays selectable.
+  const gradeOptions = [...GRADE_OPTIONS, ...(GRADE_OPTIONS.some(o => o.value === form.grade) ? [] : [{ value: form.grade, label: form.grade }])]
+    .map(o => ({ value: o.value, label: t(o.label) }));
 
   const onSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    void submit(() => addClass({ name: form.name.trim(), grade: form.grade, code: form.code.trim(), academicYear: form.academicYear.trim(), description: form.description.trim(), color: 'indigo', ...(isAdmin ? { teacherIds } : {}) }));
+    const data = { name: form.name.trim(), grade: form.grade, code: form.code.trim(), academicYear: form.academicYear.trim(), description: form.description.trim(), ...(isAdmin ? { teacherIds } : {}) };
+    void submit(() => classroom ? updateClass(classroom.id, data) : addClass({ ...data, color: 'indigo' }));
   };
+  const busyLabel = classroom ? t('Đang lưu...') : t('Đang tạo...');
+  const submitLabel = classroom ? t('Lưu thay đổi') : t('Tạo lớp');
 
-  return <Modal title={t('Tạo lớp học mới')} onClose={onClose} dismissible={!saving}
+  return <Modal title={classroom ? t('Sửa thông tin lớp') : t('Tạo lớp học mới')} onClose={onClose} dismissible={!saving}
     footer={<>
       <Button variant="ghost" disabled={saving} onClick={onClose}>{t('Hủy')}</Button>
-      <Button type="submit" form="class-form" disabled={saving}>{saving ? t('Đang tạo...') : t('Tạo lớp')}</Button>
+      <Button type="submit" form="class-form" disabled={saving}>{saving ? busyLabel : submitLabel}</Button>
     </>}>
     <form id="class-form" onSubmit={onSubmit} className="form-stack">
       <FormError message={error} />
@@ -77,28 +86,34 @@ export function ClassFormModal({ onClose }: { onClose: () => void }) {
       </label>
       {isAdmin ? <div className="form-field">{t('Giáo viên phụ trách')}
         <TeacherChecklist value={teacherIds} onChange={setTeacherIds} />
-      </div> : <p className="text-xs text-slate-500">{t('Bạn sẽ là giáo viên phụ trách lớp này.')}</p>}
+      </div> : !classroom && <p className="text-xs text-slate-500">{t('Bạn sẽ là giáo viên phụ trách lớp này.')}</p>}
     </form>
   </Modal>;
 }
 
-export function StudentFormModal({ onClose, defaultClassId }: { onClose: () => void; defaultClassId?: string }) {
-  const { addStudent, classes } = useApp();
+/** Adds a student, or edits one when `student` is given. */
+export function StudentFormModal({ onClose, defaultClassId, student }: { onClose: () => void; defaultClassId?: string; student?: Student }) {
+  const { addStudent, updateStudent, classes } = useApp();
   const { t } = useI18n();
-  const [form, setForm] = useState({ name: '', code: '', email: '', classId: defaultClassId || classes[0]?.id || '' });
+  const [form, setForm] = useState(student
+    ? { name: student.name, code: student.code, email: student.email, classId: student.classId }
+    : { name: '', code: '', email: '', classId: defaultClassId || classes[0]?.id || '' });
   const { saving, error, submit } = useFormSubmit(onClose);
   const set = (key: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, [key]: e.target.value });
 
   const onSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.classId) return;
-    void submit(() => addStudent({ name: form.name.trim(), code: form.code.trim(), email: form.email.trim(), classId: form.classId }));
+    const data = { name: form.name.trim(), code: form.code.trim(), email: form.email.trim(), classId: form.classId };
+    void submit(() => student ? updateStudent(student.id, data) : addStudent(data));
   };
+  const busyLabel = student ? t('Đang lưu...') : t('Đang thêm...');
+  const submitLabel = student ? t('Lưu thay đổi') : t('Thêm học sinh');
 
-  return <Modal title={t('Thêm học sinh')} onClose={onClose} dismissible={!saving}
+  return <Modal title={student ? t('Sửa thông tin học sinh') : t('Thêm học sinh')} onClose={onClose} dismissible={!saving}
     footer={<>
       <Button variant="ghost" disabled={saving} onClick={onClose}>{t('Hủy')}</Button>
-      <Button type="submit" form="student-form" disabled={saving || !form.classId}>{saving ? t('Đang thêm...') : t('Thêm học sinh')}</Button>
+      <Button type="submit" form="student-form" disabled={saving || !form.classId}>{saving ? busyLabel : submitLabel}</Button>
     </>}>
     <form id="student-form" onSubmit={onSubmit} className="form-stack">
       <FormError message={error} />
@@ -117,7 +132,8 @@ export function StudentFormModal({ onClose, defaultClassId }: { onClose: () => v
       <label className="form-field">{t('Email học sinh / phụ huynh (không bắt buộc)')}
         <input type="email" placeholder="tuankiet.hoang@school.edu.vn" value={form.email} onChange={set('email')} />
       </label>
-      <p className="form-hint">{t('Để học sinh đăng nhập, quản trị viên tạo tài khoản và liên kết ở màn Tài khoản.')}</p>
+      {!student && <p className="form-hint">{t('Để học sinh đăng nhập, quản trị viên tạo tài khoản và liên kết ở màn Tài khoản.')}</p>}
+      {student && form.classId !== student.classId && <p className="form-hint">{t('Học sinh sẽ được chuyển sang lớp mới; các bài đã nộp vẫn được giữ.')}</p>}
     </form>
   </Modal>;
 }

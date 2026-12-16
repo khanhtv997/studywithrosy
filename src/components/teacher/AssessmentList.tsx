@@ -160,9 +160,11 @@ export const AssessmentList: React.FC<AssessmentListProps> = ({ onOpenOcr, onSel
                   </td>
                   <td>
                     <div className="flex items-center justify-end gap-0.5">
+                      <button type="button" className="icon-btn" onClick={() => navigate(`/assessments/${encodeURIComponent(item.id)}/edit`)} aria-label={t('Sửa đề: {title}', { title: item.title })} title={t('Sửa đề')}><Pencil size={16} aria-hidden="true" /></button>
                       <button type="button" className="icon-btn" onClick={() => onSelectAssessmentForGrading(item.id)} aria-label={t('Chấm bài: {title}', { title: item.title })} title={t('Chấm & duyệt bài')}><ClipboardCheck size={16} aria-hidden="true" /></button>
                       <button type="button" className="icon-btn" onClick={() => navigate(`/assessments/${encodeURIComponent(item.id)}/review`)} aria-label={t('Chữa đề: {title}', { title: item.title })} title={t('Chữa đề (highlight, ghi chú, hiện đáp án)')}><Highlighter size={16} aria-hidden="true" /></button>
                       <RowMenu label={t('Thao tác khác: {title}', { title: item.title })} items={[
+                        { label: t('Sửa đề'), icon: <Pencil size={16} aria-hidden="true" />, onSelect: () => navigate(`/assessments/${encodeURIComponent(item.id)}/edit`) },
                         { label: t('Xem trước như học sinh'), icon: <Eye size={16} aria-hidden="true" />, onSelect: () => onPreview(item.id) },
                         { label: t('Xem phân tích'), icon: <BarChart3 size={16} aria-hidden="true" />, onSelect: () => onSelectAssessmentForAnalytics(item.id) },
                         {

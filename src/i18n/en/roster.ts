@@ -148,6 +148,28 @@ const en: Record<string, string> = {
   'Đang lưu...': 'Saving...',
   'Lưu {count} học sinh': 'Save {count} students',
   'Tạo {count} tài khoản': 'Create {count} accounts',
+  // Student details, edit, delete and bulk actions
+  'Sửa thông tin học sinh': 'Edit student',
+  'Học sinh sẽ được chuyển sang lớp mới; các bài đã nộp vẫn được giữ.': 'The student will move to the new class; their submissions are kept.',
+  'Xóa học sinh': 'Delete student',
+  'Sửa thông tin': 'Edit details',
+  'Email': 'Email',
+  'Học sinh chưa nộp bài nào.': 'This student has not submitted anything yet.',
+  'Xóa {count} học sinh': 'Delete {count} students',
+  'Đang xóa...': 'Deleting...',
+  'Xóa': 'Delete',
+  'Bạn có chắc muốn xóa học sinh "{name}"?': 'Are you sure you want to delete the student "{name}"?',
+  'Bạn có chắc muốn xóa {count} học sinh đã chọn?': 'Are you sure you want to delete the {count} selected students?',
+  'Các bài đã nộp và tài khoản đăng nhập của học sinh cũng sẽ bị xóa. Không thể hoàn tác.': 'The students\' submissions and sign-in accounts will be deleted too. This cannot be undone.',
+  'Chuyển {count} học sinh sang lớp khác': 'Move {count} students to another class',
+  'Đang chuyển...': 'Moving...',
+  'Các bài đã nộp vẫn được giữ.': 'Submissions are kept.',
+  'Thao tác với học sinh đã chọn': 'Actions for selected students',
+  'Đã chọn {count} học sinh': '{count} students selected',
+  'Bỏ chọn': 'Clear selection',
+  'Xóa đã chọn': 'Delete selected',
+  'Chọn tất cả học sinh trên trang': 'Select all students on this page',
+  'Chọn {name}': 'Select {name}',
 };
 
 export default en;

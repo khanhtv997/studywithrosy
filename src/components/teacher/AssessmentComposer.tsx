@@ -6,7 +6,7 @@ import { eduApi } from '../../api/client';
 import { formatInfo, levelFromGrade } from '../../../shared/exercise-formats';
 import type { Assessment, ExerciseFormat, SchoolLevel } from '../../types';
 import { Link } from 'react-router';
-import { ArrowLeft, Eye } from 'lucide-react';
+import { ArrowLeft, Eye, Lock } from 'lucide-react';
 import { PageHeader } from '../ui/PageHeader';
 import { ExamTaker } from '../student/ExamTaker';
 import { SelectField } from '../ui/SelectField';
@@ -17,7 +17,12 @@ import { useI18n } from '../../i18n';
 
 interface AssessmentComposerProps {
   onCancel: () => void;
+  /** Called after a save, with the id of the created or edited assessment. */
   onCreated: (assessmentId: string) => void;
+  /** Edit this assessment instead of creating one. */
+  assessment?: Assessment;
+  /** Students have submitted: questions can no longer change (the API refuses), only the other fields. */
+  questionsLocked?: boolean;
 }
 
 // Gemini accepts about 20 MB per request; base64 adds a third, so keep files under 12 MB.
@@ -61,12 +66,13 @@ function findProblem(title: string, classIds: string[], publishing: boolean, due
 
 let newQuestionCounter = 0;
 
-/** Full page for creating an assessment: upload a document for OCR or write questions by hand. */
-export const AssessmentComposer: React.FC<AssessmentComposerProps> = ({ onCancel, onCreated }) => {
-  const { classes, selectedClassId, createAssessment } = useApp();
+/** Full page for creating an assessment (upload a document for OCR or write questions by hand), or editing one. */
+export const AssessmentComposer: React.FC<AssessmentComposerProps> = ({ onCancel, onCreated, assessment: editing, questionsLocked = false }) => {
+  const { classes, selectedClassId, createAssessment, updateAssessment } = useApp();
   const { t } = useI18n();
 
-  const [step, setStep] = useState<'input' | 'preview'>('input');
+  // Editing skips the source step: the questions already exist.
+  const [step, setStep] = useState<'input' | 'preview'>(editing ? 'preview' : 'input');
   const [isLoadingOcr, setIsLoadingOcr] = useState(false);
   const ocrAbort = useRef<AbortController | null>(null);
   // Leaving the page cancels a running analysis.
@@ -78,17 +84,18 @@ export const AssessmentComposer: React.FC<AssessmentComposerProps> = ({ onCancel
   const [examText, setExamText] = useState('');
   const [file, setFile] = useState<{ name: string; type: string; dataUrl: string } | null>(null);
 
-  const [title, setTitle] = useState('');
-  const [type, setType] = useState<Assessment['type']>('exam');
+  const [title, setTitle] = useState(editing?.title ?? '');
+  const [type, setType] = useState<Assessment['type']>(editing?.type ?? 'exam');
   const [targetClassIds, setTargetClassIds] = useState<string[]>(() => {
+    if (editing) return editing.classIds;
     const initial = selectedClassId && classes.some(c => c.id === selectedClassId) ? selectedClassId : classes[0]?.id;
     return initial ? [initial] : [];
   });
-  const [level, setLevel] = useState<SchoolLevel>(() => levelFromGrade(classes.find(c => c.id === (selectedClassId || classes[0]?.id))?.grade));
-  const [durationMinutes, setDurationMinutes] = useState(45);
-  const [dueDate, setDueDate] = useState(() => toLocalInput(new Date(Date.now() + 14 * 86400000)));
-  const [description, setDescription] = useState(() => t('Bài làm được chấm tự động. Thầy cô sẽ duyệt kết quả và gửi nhận xét cho từng em.'));
-  const [questions, setQuestions] = useState<DraftQuestion[]>([]);
+  const [level, setLevel] = useState<SchoolLevel>(() => editing?.level ?? levelFromGrade(classes.find(c => c.id === (selectedClassId || classes[0]?.id))?.grade));
+  const [durationMinutes, setDurationMinutes] = useState(editing?.durationMinutes || 45);
+  const [dueDate, setDueDate] = useState(() => toLocalInput(editing ? new Date(editing.dueDate) : new Date(Date.now() + 14 * 86400000)));
+  const [description, setDescription] = useState(() => editing ? editing.description : t('Bài làm được chấm tự động. Thầy cô sẽ duyệt kết quả và gửi nhận xét cho từng em.'));
+  const [questions, setQuestions] = useState<DraftQuestion[]>(() => editing?.questions ?? []);
   const [newFormat, setNewFormat] = useState<ExerciseFormat>('grammar_vocab');
   const [previewing, setPreviewing] = useState(false);
 
@@ -167,6 +174,18 @@ export const AssessmentComposer: React.FC<AssessmentComposerProps> = ({ onCancel
     setSaving(true);
     setError(null);
     try {
+      if (editing) {
+        await updateAssessment(editing.id, {
+          title: title.trim(), type, level, classIds: targetClassIds, description,
+          durationMinutes: type === 'exam' ? durationMinutes : 0,
+          dueDate: new Date(dueDate).toISOString(),
+          ...(questionsLocked ? {} : { questions: questions.map(({ answerSource: _source, ...q }, i) => ({ ...q, order: i + 1 })) }),
+          status,
+        });
+        if (status === 'published' && editing.status !== 'published') confetti({ particleCount: 80, spread: 70, origin: { y: 0.6 } });
+        onCreated(editing.id);
+        return;
+      }
       const created = await createAssessment({
         title: title.trim(),
         type,
@@ -195,7 +214,10 @@ export const AssessmentComposer: React.FC<AssessmentComposerProps> = ({ onCancel
     ? t('Giao cho {className}', { className: targetNames.join(', ') }) : t('Giao cho {count} lớp', { count: targetNames.length });
   const inputClass = 'w-full text-xs px-3 py-1.5 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:outline-hidden';
 
-  const dirty = questions.length > 0 || examText.trim() !== '' || file !== null;
+  // When editing, "dirty" means anything differs from what was loaded.
+  const snapshot = JSON.stringify([title, type, targetClassIds, level, durationMinutes, dueDate, description, questions]);
+  const [initialSnapshot] = useState(snapshot);
+  const dirty = editing ? snapshot !== initialSnapshot : questions.length > 0 || examText.trim() !== '' || file !== null;
   // Warn before a reload or tab close would throw away an exam in progress.
   useEffect(() => {
     if (!dirty || saving) return;
@@ -214,7 +236,7 @@ export const AssessmentComposer: React.FC<AssessmentComposerProps> = ({ onCancel
   </ol>;
 
   const footer = <>
-    {step === 'preview' && <button type="button" disabled={busy} onClick={() => { setStep('input'); setError(null); }}
+    {step === 'preview' && !editing && <button type="button" disabled={busy} onClick={() => { setStep('input'); setError(null); }}
       className="mr-auto px-4 py-2 text-xs font-bold text-slate-700 hover:text-slate-900 disabled:opacity-50">← {t('Quay lại')}</button>}
     <button type="button" disabled={busy} onClick={cancel} className="px-4 py-2 text-xs font-semibold text-slate-600 hover:text-slate-800 disabled:opacity-50">{t('Hủy bỏ')}</button>
     {step === 'input' ? <>
@@ -232,12 +254,17 @@ export const AssessmentComposer: React.FC<AssessmentComposerProps> = ({ onCancel
         className="inline-flex items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-2.5 text-xs font-bold text-indigo-700 hover:bg-indigo-100 disabled:opacity-50">
         <Eye className="h-4 w-4" aria-hidden="true" />{t('Xem trước')}
       </button>
+      {editing && editing.status !== 'draft' ? <button type="button" disabled={busy} onClick={() => save(editing.status)}
+        className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-6 py-2.5 text-xs font-bold text-white shadow-md shadow-indigo-600/20 hover:bg-indigo-700 disabled:opacity-50">
+        <FileCheck2 className="h-4 w-4" aria-hidden="true" />{saving ? t('Đang lưu...') : t('Lưu thay đổi')}
+      </button> : <>
       <button type="button" disabled={busy} onClick={() => save('draft')}
         className="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-bold text-slate-800 hover:bg-slate-100 disabled:opacity-50">{t('Lưu nháp')}</button>
       <button type="button" disabled={busy} onClick={() => save('published')}
         className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-6 py-2.5 text-xs font-bold text-white shadow-md shadow-emerald-600/20 hover:bg-emerald-700 disabled:opacity-50">
         <FileCheck2 className="h-4 w-4" aria-hidden="true" />{saving ? t('Đang lưu...') : publishLabel}
       </button>
+      </>}
     </>}
   </>;
 
@@ -264,9 +291,9 @@ export const AssessmentComposer: React.FC<AssessmentComposerProps> = ({ onCancel
     <PageHeader icon={Sparkles}
       eyebrow={<Link to="/assessments" className="back-link" onClick={e => { if (dirty && !window.confirm(t('Bỏ đề đang soạn? Nội dung chưa lưu sẽ mất.'))) e.preventDefault(); }}>
         <ArrowLeft size={14} aria-hidden="true" />{t('Đề thi & bài tập')}</Link>}
-      title={step === 'input' ? t('Tạo bài tập Tiếng Anh') : t('Soạn câu hỏi và đáp án')}
-      description={step === 'input' ? t('Tải đề (ảnh, PDF, Word) để AI tách câu hỏi, hoặc soạn thủ công.') : t('Kiểm tra dạng bài và đáp án từng câu, rồi giao bài hoặc lưu nháp.')}
-      actions={steps} />
+      title={editing ? t('Sửa đề') : step === 'input' ? t('Tạo bài tập Tiếng Anh') : t('Soạn câu hỏi và đáp án')}
+      description={editing ? editing.title : step === 'input' ? t('Tải đề (ảnh, PDF, Word) để AI tách câu hỏi, hoặc soạn thủ công.') : t('Kiểm tra dạng bài và đáp án từng câu, rồi giao bài hoặc lưu nháp.')}
+      actions={editing ? undefined : steps} />
 
     {error && <div role="alert" className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">
       <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" /><span>{error}</span>
@@ -359,22 +386,27 @@ export const AssessmentComposer: React.FC<AssessmentComposerProps> = ({ onCancel
           </label>
         </div>
 
+        {questionsLocked && <div role="status" className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+          <Lock className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          {t('Đã có học sinh nộp bài nên không sửa được câu hỏi và đáp án. Thầy cô vẫn sửa được tiêu đề, lớp, hạn nộp, thời gian và ghi chú.')}
+        </div>}
+
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h3 className="flex items-center gap-2 text-sm font-bold text-slate-900"><BookOpen className="h-4 w-4 text-indigo-600" aria-hidden="true" />{t('Câu hỏi ({count}) · Tổng {points} điểm', { count: questions.length, points: questions.reduce((s, q) => s + (q.points || 0), 0) })}</h3>
             <p className="mt-0.5 text-xs text-slate-700">{t('Gạch chân (dạng phát âm, tìm lỗi sai, đồng nghĩa...): bôi đen chữ rồi bấm nút')} <strong className="underline underline-offset-2">U</strong> {t('cạnh ô hoặc nhấn Ctrl+U.')}</p>
           </div>
-          <div className="flex items-center gap-2">
+          {!questionsLocked && <div className="flex items-center gap-2">
             <SelectField ariaLabel={t('Dạng bài của câu mới')} value={newFormat} onValueChange={v => setNewFormat(v as ExerciseFormat)} options={formatOptions(level, t)} compact className="w-56" />
             <button type="button" onClick={addQuestion} className="inline-flex items-center gap-1 whitespace-nowrap rounded-xl bg-slate-900 px-3 py-2 text-xs font-bold text-white hover:bg-slate-800">
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />{t('Thêm câu')}
             </button>
-          </div>
+          </div>}
         </div>
 
         {questions.length === 0
           ? <p className="rounded-2xl border border-dashed border-slate-300 p-8 text-center text-xs text-slate-600">{t('Chưa có câu hỏi. Chọn dạng bài rồi bấm “Thêm câu”.')}</p>
-          : <ol className="space-y-4">
+          : <ol className={`space-y-4 ${questionsLocked ? 'opacity-75' : ''}`} inert={questionsLocked}>
             {questions.map((q, idx) => <QuestionEditor key={q.id} question={q} index={idx} level={level}
               onChange={next => setQuestions(prev => prev.map(item => item.id === q.id ? next : item))}
               onDelete={() => setQuestions(prev => prev.filter(item => item.id !== q.id))} />)}

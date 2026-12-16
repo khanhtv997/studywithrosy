@@ -244,6 +244,12 @@
 .class-card-footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 6px; color: #6f7790; font-size: 12px; }
 .class-card-footer > span { display: inline-flex; align-items: center; gap: 5px; }
 .class-card-link { color: var(--app-accent); font-weight: 800; }
+.class-card-wrap { position: relative; display: flex; min-width: 0; }
+.class-card-wrap > .class-card { flex: 1; }
+.class-card-wrap .class-card-top { padding-right: 36px; }
+.class-card-edit { position: absolute; top: 14px; right: 14px; background: #fff; transition: transform 180ms ease; }
+.class-card-edit:hover { color: var(--app-accent); background: var(--app-accent-soft); }
+.class-card-wrap:hover .class-card-edit { transform: translateY(-2px); }
 
 /* ---------- Assessment composer page ---------- */
 .composer-body { padding: 24px; }
@@ -363,7 +369,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .btn, .class-card { transition: none; }
-  .class-card:hover, .btn:active:not(:disabled) { transform: none; }
+  .class-card:hover, .btn:active:not(:disabled), .class-card-wrap:hover .class-card-edit { transform: none; }
 }
 
 /* ---------- Collapsible sidebar (desktop rail) ---------- */

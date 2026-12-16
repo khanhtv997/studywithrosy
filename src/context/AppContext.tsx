@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import type {
-  AppUser, Assessment, ClassRoom, CreateAssessmentInput, CreateClassInput, CreateStudentInput,
+  AppUser, Assessment, ClassRoom, CreateAssessmentInput, CreateClassInput, CreateStudentInput, UpdateClassInput,
   GoogleLoginResult, ProfileInput, Role, Student, Submission, UpdateAssessmentInput,
 } from '../types';
 import { authToken, eduApi, SESSION_EXPIRED_EVENT, TOKEN_KEY } from '../api/client';
@@ -17,7 +17,12 @@ interface AppContextType {
   /** Changes after every data refresh; server-paged tables use it to load again after an edit. */
   dataVersion: number;
   addClass: (data: CreateClassInput) => Promise<void>;
+  updateClass: (id: string, data: UpdateClassInput) => Promise<void>;
   addStudent: (data: CreateStudentInput) => Promise<void>;
+  updateStudent: (id: string, data: Partial<CreateStudentInput>) => Promise<void>;
+  /** Also removes their submissions and student accounts. */
+  deleteStudents: (ids: string[]) => Promise<void>;
+  moveStudents: (ids: string[], classId: string) => Promise<void>;
   createAssessment: (data: CreateAssessmentInput) => Promise<Assessment>;
   updateAssessment: (id: string, data: UpdateAssessmentInput) => Promise<void>;
   deleteAssessment: (id: string) => Promise<void>;
@@ -132,7 +137,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     currentUser, userRole: currentUser?.role || null, login, loginWithGoogle, updateProfile, logout, changePassword, currentStudentId, selectedClassId, setSelectedClassId,
     classes, students, assessments, submissions, loading, error, clearError: () => setError(null), reloadData, syncData, dataVersion,
     addClass: async data => { const item = await run(() => eduApi.createClass(data)); setSelectedClassId(item.id); },
+    updateClass: async (id, data) => { await run(() => eduApi.updateClass(id, data)); },
     addStudent: async data => { await run(() => eduApi.createStudent(data)); },
+    updateStudent: async (id, data) => { await run(() => eduApi.updateStudent(id, data)); },
+    deleteStudents: async ids => { await run(() => eduApi.deleteStudents(ids)); },
+    moveStudents: async (ids, classId) => { await run(() => eduApi.moveStudents(ids, classId)); },
     createAssessment: data => run(() => eduApi.createAssessment(data)),
     updateAssessment: async (id, data) => { await run(() => eduApi.updateAssessment(id, data)); },
     deleteAssessment: async id => { await run(() => eduApi.deleteAssessment(id)); },

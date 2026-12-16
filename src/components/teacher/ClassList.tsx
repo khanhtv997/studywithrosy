@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { BookOpen, CalendarDays, ChevronRight, ClipboardCheck, GraduationCap, Plus, School, Search, TrendingUp, UsersRound } from 'lucide-react';
+import { BookOpen, CalendarDays, ChevronRight, ClipboardCheck, GraduationCap, Pencil, Plus, School, Search, TrendingUp, UsersRound } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { useI18n } from '../../i18n';
 import type { ClassRoom } from '../../types';
@@ -17,6 +17,7 @@ export function ClassList() {
   const { t } = useI18n();
   const [query, setQuery] = useState('');
   const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [editing, setEditing] = useState<ClassRoom | null>(null);
 
   const q = query.trim().toLowerCase();
   const visible = classes.filter(c => !q || [c.name, c.code, c.grade].some(v => v.toLowerCase().includes(q)));
@@ -62,7 +63,9 @@ export function ClassList() {
       </div> : <div className="class-grid">
         {pager.pageItems.map(cls => {
           const stats = statsFor(cls);
-          return <Link key={cls.id} to={`/classes/${cls.id}`} className="class-card">
+          // The edit button sits beside the link, not inside it: a button may not be nested in a link.
+          return <div key={cls.id} className="class-card-wrap">
+            <Link to={`/classes/${cls.id}`} className="class-card">
             <div className="class-card-top">
               <span className="badge badge-info">{cls.grade}</span>
               <span className="class-card-code">{cls.code}</span>
@@ -78,12 +81,18 @@ export function ClassList() {
               <span><CalendarDays size={14} aria-hidden="true" />{cls.academicYear}</span>
               <span className="class-card-link">{t('Xem học sinh')}<ChevronRight size={16} aria-hidden="true" /></span>
             </div>
-          </Link>;
+            </Link>
+            <button type="button" className="icon-btn class-card-edit" onClick={() => setEditing(cls)}
+              aria-label={t('Sửa lớp {name}', { name: cls.name })} title={t('Sửa lớp')}>
+              <Pencil size={15} aria-hidden="true" />
+            </button>
+          </div>;
         })}
       </div>}
       <Pagination state={pager} unit={t('lớp')} sizes={[12, 24, 48]} />
     </section>
 
     {isCreateOpen && <ClassFormModal onClose={() => setIsCreateOpen(false)} />}
+    {editing && <ClassFormModal classroom={editing} onClose={() => setEditing(null)} />}
   </div>;
 }

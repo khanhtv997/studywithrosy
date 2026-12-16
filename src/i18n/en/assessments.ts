@@ -135,6 +135,13 @@ const en: Record<string, string> = {
   'Học sinh nắm vững chủ điểm này.': 'Students have mastered this topic.',
   'Chủ điểm cần ôn tập khẩn cấp! Tỷ lệ sai lên tới {rate}%. Giáo viên nên dành 15-20 phút đầu giờ củng cố lại bài học.': 'This topic needs urgent review! The error rate is {rate}%. Spend 15–20 minutes at the start of the next lesson reinforcing it.',
   'Học sinh hiểu cơ bản nhưng vẫn còn vấp lỗi ở các câu bẫy hoặc trường hợp ngoại lệ.': 'Students understand the basics but still slip on trick questions or exceptions.',
+  // Editing classes and assessments
+  'Sửa thông tin lớp': 'Edit class',
+  'Sửa lớp': 'Edit class',
+  'Sửa lớp {name}': 'Edit class {name}',
+  'Sửa đề': 'Edit test',
+  'Sửa đề: {title}': 'Edit test: {title}',
+  'Đã có học sinh nộp bài nên không sửa được câu hỏi và đáp án. Thầy cô vẫn sửa được tiêu đề, lớp, hạn nộp, thời gian và ghi chú.': 'Students have already submitted, so questions and answers can no longer change. You can still edit the title, classes, due date, duration and note.',
 };
 
 export default en;
