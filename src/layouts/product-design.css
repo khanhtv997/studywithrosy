@@ -247,8 +247,7 @@
 .class-card-wrap { position: relative; display: flex; min-width: 0; }
 .class-card-wrap > .class-card { flex: 1; }
 .class-card-wrap .class-card-top { padding-right: 36px; }
-.class-card-edit { position: absolute; top: 14px; right: 14px; background: #fff; transition: transform 180ms ease; }
-.class-card-edit:hover { color: var(--app-accent); background: var(--app-accent-soft); }
+.class-card-edit { position: absolute; top: 14px; right: 14px; border-radius: 9px; background: #fff; transition: transform 180ms ease; }
 .class-card-wrap:hover .class-card-edit { transform: translateY(-2px); }
 
 /* ---------- Assessment composer page ---------- */

@@ -79,6 +79,24 @@ export class ClassesService {
     return item;
   }
 
+  /**
+   * Deletes an empty class: students must be moved or deleted first. The class is taken off every
+   * assessment; one left with no class goes back to draft, as a published assessment needs a class.
+   */
+  async remove(id: string, user: AppUser) {
+    await this.findOneFor(user, id);
+    const [{ count }] = await this.db.query<{ count: string }>('SELECT count(*) AS count FROM students WHERE class_id = $1', [id]);
+    if (Number(count) > 0) throw new ConflictException('Class still has students');
+    await this.db.transaction(async () => {
+      await this.db.query(`UPDATE assessments SET data = jsonb_set(data, '{classIds}', (data->'classIds') - $1::text)
+          || CASE WHEN jsonb_array_length((data->'classIds') - $1::text) = 0 AND data->>'status' <> 'draft'
+                  THEN jsonb_build_object('status', 'draft') ELSE '{}'::jsonb END
+        WHERE data->'classIds' ? $1`, [id]);
+      await this.repo().delete(id);
+    });
+    return { id };
+  }
+
   /** Recomputes the cached studentCount from the students table. */
   async refreshStudentCount(id: string) {
     await this.db.query(`UPDATE classes SET data = jsonb_set(data, '{studentCount}',

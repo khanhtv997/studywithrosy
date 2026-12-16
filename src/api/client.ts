@@ -161,6 +161,7 @@ export const eduApi = {
 
   createClass: (data: CreateClassInput) => apiRequest<ClassRoom>('classes', 'POST', data),
   updateClass: (id: string, data: UpdateClassInput) => apiRequest<ClassRoom>(`classes/${encodeURIComponent(id)}`, 'PATCH', data),
+  deleteClass: (id: string) => apiRequest<{ id: string }>(`classes/${encodeURIComponent(id)}`, 'DELETE'),
   staff: () => apiRequest<StaffMember[]>('staff'),
   createStudent: (data: CreateStudentInput) => apiRequest<Student>('students', 'POST', data),
   updateStudent: (id: string, data: Partial<CreateStudentInput>) => apiRequest<Student>(`students/${encodeURIComponent(id)}`, 'PATCH', data),

@@ -1,5 +1,7 @@
 import { TeacherChecklist } from './ClassTeachers';
 import React, { useState } from 'react';
+import { Link } from 'react-router';
+import { AlertTriangle, Trash2 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import type { ClassRoom, Student } from '../../types';
 import { useI18n } from '../../i18n';
@@ -135,5 +137,37 @@ export function StudentFormModal({ onClose, defaultClassId, student }: { onClose
       {!student && <p className="form-hint">{t('Để học sinh đăng nhập, quản trị viên tạo tài khoản và liên kết ở màn Tài khoản.')}</p>}
       {student && form.classId !== student.classId && <p className="form-hint">{t('Học sinh sẽ được chuyển sang lớp mới; các bài đã nộp vẫn được giữ.')}</p>}
     </form>
+  </Modal>;
+}
+
+/** Confirms deleting a class; a class that still has students cannot be deleted. */
+export function DeleteClassModal({ classroom, onClose, onDeleted }: { classroom: ClassRoom; onClose: () => void; onDeleted?: () => void }) {
+  const { deleteClass, students, assessments } = useApp();
+  const { t } = useI18n();
+  const { saving, error, submit } = useFormSubmit(() => { onClose(); onDeleted?.(); });
+  const memberCount = students.filter(s => s.classId === classroom.id).length;
+  const assessmentCount = assessments.filter(a => a.classIds.includes(classroom.id)).length;
+
+  return <Modal title={t('Xóa lớp')} subtitle={classroom.name} onClose={onClose} dismissible={!saving}
+    footer={<>
+      <Button variant="ghost" disabled={saving} onClick={onClose}>{memberCount ? t('Đóng') : t('Hủy')}</Button>
+      {!memberCount && <Button variant="danger" disabled={saving} onClick={() => void submit(() => deleteClass(classroom.id))}>
+        <Trash2 size={16} aria-hidden="true" />{saving ? t('Đang xóa...') : t('Xóa lớp')}
+      </Button>}
+    </>}>
+    <div className="form-stack">
+      <FormError message={error} />
+      {memberCount ? <>
+        <p className="text-sm text-slate-700">{t('Lớp "{name}" vẫn còn {count} học sinh nên chưa xóa được.', { name: classroom.name, count: memberCount })}</p>
+        <p className="text-sm text-slate-700">{t('Hãy chuyển học sinh sang lớp khác hoặc xóa họ trước (chọn bằng ô đánh dấu ở danh sách học sinh).')}</p>
+        <Link to={`/students?class=${encodeURIComponent(classroom.id)}`} className="btn btn-secondary btn-md self-start" onClick={onClose}>{t('Mở danh sách học sinh của lớp')}</Link>
+      </> : <>
+        <p className="text-sm text-slate-700">{t('Bạn có chắc muốn xóa lớp "{name}"?', { name: classroom.name })}</p>
+        {assessmentCount > 0 && <p className="text-sm text-slate-700">{t('Lớp sẽ được gỡ khỏi {count} đề đã giao; đề nào không còn lớp nào sẽ trở về nháp.', { count: assessmentCount })}</p>}
+        <p className="flex gap-2 rounded-xl bg-rose-50 p-3 text-[13px] text-rose-700">
+          <AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden="true" />{t('Không thể hoàn tác.')}
+        </p>
+      </>}
+    </div>
   </Modal>;
 }

@@ -1,13 +1,14 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { BookOpen, CalendarDays, ChevronRight, ClipboardCheck, GraduationCap, Pencil, Plus, School, Search, TrendingUp, UsersRound } from 'lucide-react';
+import { BookOpen, CalendarDays, ChevronRight, ClipboardCheck, GraduationCap, Pencil, Plus, Trash2, School, Search, TrendingUp, UsersRound } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { useI18n } from '../../i18n';
 import type { ClassRoom } from '../../types';
 import { Button } from '../ui/Button';
 import { PageHeader, StatCard } from '../ui/PageHeader';
 import { Pagination, usePagination } from '../ui/Pagination';
-import { ClassFormModal } from './RosterForms';
+import { ClassFormModal, DeleteClassModal } from './RosterForms';
+import { RowMenu } from '../ui/RowMenu';
 import { hasGrade } from './StudentRoster';
 
 const average = (values: number[]) => values.length ? Math.round(values.reduce((a, b) => a + b, 0) / values.length * 10) / 10 : null;
@@ -18,6 +19,7 @@ export function ClassList() {
   const [query, setQuery] = useState('');
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [editing, setEditing] = useState<ClassRoom | null>(null);
+  const [deleting, setDeleting] = useState<ClassRoom | null>(null);
 
   const q = query.trim().toLowerCase();
   const visible = classes.filter(c => !q || [c.name, c.code, c.grade].some(v => v.toLowerCase().includes(q)));
@@ -82,10 +84,12 @@ export function ClassList() {
               <span className="class-card-link">{t('Xem học sinh')}<ChevronRight size={16} aria-hidden="true" /></span>
             </div>
             </Link>
-            <button type="button" className="icon-btn class-card-edit" onClick={() => setEditing(cls)}
-              aria-label={t('Sửa lớp {name}', { name: cls.name })} title={t('Sửa lớp')}>
-              <Pencil size={15} aria-hidden="true" />
-            </button>
+            <div className="class-card-edit">
+              <RowMenu label={t('Thao tác: {name}', { name: cls.name })} items={[
+                { label: t('Sửa lớp'), icon: <Pencil size={15} aria-hidden="true" />, onSelect: () => setEditing(cls) },
+                { label: t('Xóa lớp'), icon: <Trash2 size={15} aria-hidden="true" />, danger: true, separated: true, onSelect: () => setDeleting(cls) },
+              ]} />
+            </div>
           </div>;
         })}
       </div>}
@@ -94,5 +98,6 @@ export function ClassList() {
 
     {isCreateOpen && <ClassFormModal onClose={() => setIsCreateOpen(false)} />}
     {editing && <ClassFormModal classroom={editing} onClose={() => setEditing(null)} />}
+    {deleting && <DeleteClassModal classroom={deleting} onClose={() => setDeleting(null)} />}
   </div>;
 }

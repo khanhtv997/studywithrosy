@@ -18,6 +18,8 @@ interface AppContextType {
   dataVersion: number;
   addClass: (data: CreateClassInput) => Promise<void>;
   updateClass: (id: string, data: UpdateClassInput) => Promise<void>;
+  /** Only an empty class can be deleted. */
+  deleteClass: (id: string) => Promise<void>;
   addStudent: (data: CreateStudentInput) => Promise<void>;
   updateStudent: (id: string, data: Partial<CreateStudentInput>) => Promise<void>;
   /** Also removes their submissions and student accounts. */
@@ -138,6 +140,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     classes, students, assessments, submissions, loading, error, clearError: () => setError(null), reloadData, syncData, dataVersion,
     addClass: async data => { const item = await run(() => eduApi.createClass(data)); setSelectedClassId(item.id); },
     updateClass: async (id, data) => { await run(() => eduApi.updateClass(id, data)); },
+    deleteClass: async id => { await run(() => eduApi.deleteClass(id)); },
     addStudent: async data => { await run(() => eduApi.createStudent(data)); },
     updateStudent: async (id, data) => { await run(() => eduApi.updateStudent(id, data)); },
     deleteStudents: async ids => { await run(() => eduApi.deleteStudents(ids)); },

@@ -228,6 +228,19 @@ test('Nest API persists the class, assessment and review workflow', { skip: !pro
     assert.deepEqual((await request(`students/${leaver.data.id}`, 'DELETE')).data, { deleted: 1 });
     assert.equal((await request('bootstrap')).data.submissions.some((s: any) => s.id === leaverSubmission.data.id), false);
 
+    // Only an empty class can be deleted; it is taken off its assessments, which go back to draft if left with none.
+    assert.equal((await request(`classes/${classroom.data.id}`, 'DELETE')).status, 409);
+    token = tokenB;
+    assert.equal((await request(`classes/${classA.data.id}`, 'DELETE')).status, 404);
+    token = tokenA;
+    assert.deepEqual((await request(`classes/${classA.data.id}`, 'DELETE')).data, { id: classA.data.id });
+    token = adminToken;
+    const afterClassDelete = (await request('bootstrap')).data;
+    assert.equal(afterClassDelete.classes.some((c: any) => c.id === classA.data.id), false);
+    const orphan = afterClassDelete.assessments.find((a: any) => a.id === original.data.id);
+    assert.deepEqual(orphan.classIds, []);
+    assert.equal(orphan.status, 'draft');
+
     token = adminToken;
     const users = await request('admin/users');
     assert.equal(users.status, 200);

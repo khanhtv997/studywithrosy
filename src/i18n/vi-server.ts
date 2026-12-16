@@ -23,6 +23,7 @@ const vi: Record<string, string> = {
   'Record already exists': 'Dữ liệu đã tồn tại',
   'Referenced record does not exist': 'Dữ liệu liên quan không tồn tại',
   'Student code already exists': 'Mã học sinh đã tồn tại',
+  'Class still has students': 'Lớp vẫn còn học sinh. Hãy chuyển hoặc xoá học sinh trước khi xoá lớp.',
   'Student is not in this class': 'Học sinh không thuộc lớp này',
   'Student not found': 'Không tìm thấy học sinh',
   'Student role requires studentId': 'Tài khoản học sinh cần liên kết với một học sinh',

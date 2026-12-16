@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router';
-import { AlertTriangle, ArrowLeft, BookOpen, CalendarDays, FileSpreadsheet, Hash, Pencil, Plus, School, TrendingUp, UsersRound } from 'lucide-react';
+import { Link, useNavigate } from 'react-router';
+import { AlertTriangle, ArrowLeft, BookOpen, CalendarDays, FileSpreadsheet, Hash, Pencil, Plus, School, Trash2, TrendingUp, UsersRound } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { useI18n } from '../../i18n';
 import { computeClassProgress } from '../../utils/assessmentLogic';
 import { Button } from '../ui/Button';
 import { PageHeader, StatCard } from '../ui/PageHeader';
-import { ClassFormModal, StudentFormModal } from './RosterForms';
+import { ClassFormModal, DeleteClassModal, StudentFormModal } from './RosterForms';
 import { StudentRoster } from './StudentRoster';
 import { ClassTeachersModal, TeacherNames } from './ClassTeachers';
 
@@ -16,6 +16,8 @@ export function ClassDetail({ classId }: { classId: string }) {
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [editingTeachers, setEditingTeachers] = useState(false);
   const [editingClass, setEditingClass] = useState(false);
+  const [deletingClass, setDeletingClass] = useState(false);
+  const navigate = useNavigate();
   const cls = classes.find(c => c.id === classId);
 
   // Opening a class also makes it the class picked in the header.
@@ -40,6 +42,7 @@ export function ClassDetail({ classId }: { classId: string }) {
     <PageHeader icon={School} title={cls.name} description={cls.description || undefined}
       eyebrow={<Link to="/classes" className="back-link"><ArrowLeft size={14} aria-hidden="true" />{t('Tất cả lớp học')}</Link>}
       actions={<>
+        <Button variant="ghost" className="text-rose-600" onClick={() => setDeletingClass(true)}><Trash2 size={16} aria-hidden="true" />{t('Xóa lớp')}</Button>
         <Button variant="secondary" onClick={() => setEditingClass(true)}><Pencil size={16} aria-hidden="true" />{t('Sửa lớp')}</Button>
         <Link to={`/students/import?class=${encodeURIComponent(cls.id)}`} className="btn btn-secondary btn-md"><FileSpreadsheet size={17} aria-hidden="true" />{t('Nhập từ Excel')}</Link>
         <Button onClick={() => setIsAddOpen(true)}><Plus size={17} aria-hidden="true" />{t('Thêm học sinh')}</Button>
@@ -66,6 +69,7 @@ export function ClassDetail({ classId }: { classId: string }) {
     <StudentRoster title={t('Học sinh trong lớp')} classId={cls.id} emptyText={t('Lớp chưa có học sinh. Bấm “Thêm học sinh” để bắt đầu.')} />
 
     {isAddOpen && <StudentFormModal defaultClassId={cls.id} onClose={() => setIsAddOpen(false)} />}
+    {deletingClass && <DeleteClassModal classroom={cls} onClose={() => setDeletingClass(false)} onDeleted={() => navigate('/classes', { replace: true })} />}
     {editingClass && <ClassFormModal classroom={cls} onClose={() => setEditingClass(false)} />}
     {editingTeachers && <ClassTeachersModal classroom={cls} onClose={() => setEditingTeachers(false)} />}
   </div>;
