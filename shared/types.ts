@@ -9,11 +9,12 @@ export type QuestionType =
 
 /** The exercise as printed on the paper; see shared/exercise-formats.ts for labels and grading type. */
 export type ExerciseFormat =
+  | 'listening_mc' | 'listening_true_false'
   | 'pronunciation' | 'stress' | 'grammar_vocab' | 'synonym' | 'antonym' | 'error_identification'
-  | 'communication' | 'closest_meaning' | 'sentence_combination' | 'arrangement'
-  | 'cloze' | 'reading_mc' | 'reading_true_false'
-  | 'gap_fill' | 'word_form' | 'verb_form'
-  | 'sentence_transformation' | 'sentence_building' | 'writing';
+  | 'communication' | 'sign_notice' | 'closest_meaning' | 'sentence_combination' | 'arrangement' | 'text_ending'
+  | 'cloze' | 'sentence_insertion' | 'reading_mc' | 'reading_true_false' | 'reading_short_answer'
+  | 'gap_fill' | 'word_bank' | 'preposition' | 'word_form' | 'verb_form'
+  | 'sentence_transformation' | 'sentence_building' | 'sentence_building_mc' | 'word_order' | 'writing';
 
 export type SchoolLevel = 'THCS' | 'THPT';
 export type Subject = 'english';
@@ -74,6 +75,10 @@ export interface Question {
   explanation: string;
   points: number; // default 1 or weighted
   readingPassage?: string; // for reading comprehension
+  /** A picture the question is about (a sign, a notice, a map): a URL served by this app or https. */
+  imageUrl?: string;
+  /** A recording for listening questions; questions of one listening section share it. */
+  audioUrl?: string;
 }
 
 export interface ClassRoom {
@@ -129,6 +134,19 @@ export interface Assessment {
   copiedFrom?: { assessmentId: string; ownerName: string };
 }
 
+/** One go at an assessment: the first submission, or a retry of the questions got wrong. */
+export interface SubmissionAttempt {
+  /** 1 for the first submission. */
+  number: number;
+  submittedAt: string;
+  /** Every answer as it stood after this attempt. */
+  answers: Record<string, string>;
+  autoScore: number;
+  timeSpentSeconds: number;
+  /** The questions answered in this attempt: all of them the first time, the wrong ones on a retry. */
+  questionIds: string[];
+}
+
 export interface Submission {
   id: string;
   assessmentId: string;
@@ -136,13 +154,18 @@ export interface Submission {
   studentName: string;
   studentAvatar: string;
   submittedAt: string;
-  answers: Record<string, string>; // questionId -> answer
+  answers: Record<string, string>; // questionId -> answer, as of the latest attempt
   autoScore: number; // thang điểm 10
-  finalScore: number | null; // null if not yet reviewed by teacher
-  isReviewed: boolean; // MUST be true before student can see score
+  /** The score the student sees: set by the teacher, or equal to autoScore when the test has no essay. */
+  finalScore: number | null;
+  /** True once a teacher has looked at it; a test without essays is published with the auto score before that. */
+  isReviewed: boolean;
   teacherFeedback: string;
+  /** pending_review: an essay waits for the teacher. published: the student sees the score and the answer key. */
   status: 'pending_review' | 'published';
   timeSpentSeconds: number;
+  /** Every attempt, oldest first, the latest last. Submissions made before retries were recorded have none. */
+  attempts?: SubmissionAttempt[];
 }
 
 export interface ItemAnalysis {

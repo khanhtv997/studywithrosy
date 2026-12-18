@@ -142,32 +142,41 @@ export function StudentFormModal({ onClose, defaultClassId, student }: { onClose
 
 /** Confirms deleting a class; a class that still has students cannot be deleted. */
 export function DeleteClassModal({ classroom, onClose, onDeleted }: { classroom: ClassRoom; onClose: () => void; onDeleted?: () => void }) {
-  const { deleteClass, students, assessments } = useApp();
+  const { deleteClass, students, assessments, submissions } = useApp();
   const { t } = useI18n();
   const { saving, error, submit } = useFormSubmit(() => { onClose(); onDeleted?.(); });
-  const memberCount = students.filter(s => s.classId === classroom.id).length;
+  const [confirmed, setConfirmed] = useState(false);
+  const members = students.filter(s => s.classId === classroom.id);
+  const memberCount = members.length;
+  const submissionCount = submissions.filter(s => members.some(m => m.id === s.studentId)).length;
   const assessmentCount = assessments.filter(a => a.classIds.includes(classroom.id)).length;
 
   return <Modal title={t('Xóa lớp')} subtitle={classroom.name} onClose={onClose} dismissible={!saving}
     footer={<>
-      <Button variant="ghost" disabled={saving} onClick={onClose}>{memberCount ? t('Đóng') : t('Hủy')}</Button>
-      {!memberCount && <Button variant="danger" disabled={saving} onClick={() => void submit(() => deleteClass(classroom.id))}>
-        <Trash2 size={16} aria-hidden="true" />{saving ? t('Đang xóa...') : t('Xóa lớp')}
-      </Button>}
+      <Button variant="ghost" disabled={saving} onClick={onClose}>{t('Hủy')}</Button>
+      <Button variant="danger" disabled={saving || (memberCount > 0 && !confirmed)} onClick={() => void submit(() => deleteClass(classroom.id, memberCount > 0))}>
+        <Trash2 size={16} aria-hidden="true" />
+        {saving ? t('Đang xóa...') : memberCount ? t('Xóa lớp và {count} học sinh', { count: memberCount }) : t('Xóa lớp')}
+      </Button>
     </>}>
     <div className="form-stack">
       <FormError message={error} />
-      {memberCount ? <>
-        <p className="text-sm text-slate-700">{t('Lớp "{name}" vẫn còn {count} học sinh nên chưa xóa được.', { name: classroom.name, count: memberCount })}</p>
-        <p className="text-sm text-slate-700">{t('Hãy chuyển học sinh sang lớp khác hoặc xóa họ trước (chọn bằng ô đánh dấu ở danh sách học sinh).')}</p>
-        <Link to={`/students?class=${encodeURIComponent(classroom.id)}`} className="btn btn-secondary btn-md self-start" onClick={onClose}>{t('Mở danh sách học sinh của lớp')}</Link>
-      </> : <>
-        <p className="text-sm text-slate-700">{t('Bạn có chắc muốn xóa lớp "{name}"?', { name: classroom.name })}</p>
-        {assessmentCount > 0 && <p className="text-sm text-slate-700">{t('Lớp sẽ được gỡ khỏi {count} đề đã giao; đề nào không còn lớp nào sẽ trở về nháp.', { count: assessmentCount })}</p>}
-        <p className="flex gap-2 rounded-xl bg-rose-50 p-3 text-[13px] text-rose-700">
-          <AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden="true" />{t('Không thể hoàn tác.')}
+      <p className="text-sm text-slate-700">{t('Bạn có chắc muốn xóa lớp "{name}"?', { name: classroom.name })}</p>
+      {memberCount > 0 && <>
+        <p className="text-sm text-slate-700">{t('Lớp vẫn còn {count} học sinh. Xóa lớp sẽ xóa luôn các học sinh này cùng {submissions} bài đã nộp và tài khoản đăng nhập của các em.', { count: memberCount, submissions: submissionCount })}</p>
+        <p className="text-sm text-slate-700">
+          {t('Nếu muốn giữ học sinh, hãy chuyển các em sang lớp khác trước.')}{' '}
+          <Link to={`/students?class=${encodeURIComponent(classroom.id)}`} className="font-semibold text-indigo-700 hover:underline" onClick={onClose}>{t('Mở danh sách học sinh của lớp')}</Link>
         </p>
+        <label className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50/60 p-3 text-sm font-semibold text-rose-800">
+          <input type="checkbox" className="mt-0.5 h-4 w-4 cursor-pointer accent-rose-600" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} disabled={saving} />
+          {t('Tôi hiểu, xóa cả {count} học sinh của lớp', { count: memberCount })}
+        </label>
       </>}
+      {assessmentCount > 0 && <p className="text-sm text-slate-700">{t('Lớp sẽ được gỡ khỏi {count} đề đã giao; đề nào không còn lớp nào sẽ trở về nháp.', { count: assessmentCount })}</p>}
+      <p className="flex gap-2 rounded-xl bg-rose-50 p-3 text-[13px] text-rose-700">
+        <AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden="true" />{t('Không thể hoàn tác.')}
+      </p>
     </div>
   </Modal>;
 }

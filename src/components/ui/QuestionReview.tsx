@@ -3,6 +3,7 @@ import { formatInfo } from '../../../shared/exercise-formats';
 import { isChoiceQuestion, type Question } from '../../types';
 import { isAnswerCorrect, isManuallyGraded, normalizeTrueFalse } from '../../utils/assessmentLogic';
 import { RichText } from './RichText';
+import { QuestionMedia } from './QuestionMedia';
 import { useI18n } from '../../i18n';
 
 interface QuestionReviewProps {
@@ -43,6 +44,7 @@ export function QuestionReview({ question, index, answer, pickLabel }: QuestionR
       <summary className="cursor-pointer font-bold text-amber-900">{t('Đoạn văn')}</summary>
       <p className="mt-2"><RichText text={question.readingPassage} /></p>
     </details>}
+    <QuestionMedia question={question} compact />
     <p className="mb-3 text-xs font-semibold text-slate-900"><RichText text={question.text} /></p>
 
     {isChoiceQuestion(question) ? (

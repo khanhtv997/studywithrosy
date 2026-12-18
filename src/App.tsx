@@ -16,10 +16,12 @@ import { NewAssessmentPage } from './pages/NewAssessmentPage';
 import { EditAssessmentPage } from './pages/EditAssessmentPage';
 import { AssessmentPreviewPage } from './pages/AssessmentPreviewPage';
 import { GradingPage } from './pages/GradingPage';
+import { SubmissionReviewPage } from './pages/SubmissionReviewPage';
 import { AnalyticsPage } from './pages/AnalyticsPage';
 import { UsersPage } from './pages/UsersPage';
 import { AiKeysPage } from './pages/AiKeysPage';
 import { StudentPage } from './pages/StudentPage';
+import { StudentResultPage } from './pages/StudentResultPage';
 import { SharedAssessmentPage } from './pages/SharedAssessmentPage';
 import { AssessmentReviewPage } from './pages/AssessmentReviewPage';
 import { BlogListPage, BlogPostPage, LandingPage } from './site/pages';
@@ -84,6 +86,7 @@ function AppRoutes() {
           <Route path="/assessments/new" element={<NewAssessmentPage />} />
           <Route path="/assessments/:assessmentId/edit" element={<EditAssessmentPage />} />
           <Route path="/grading" element={<GradingPage />} />
+          <Route path="/grading/:submissionId" element={<SubmissionReviewPage />} />
           <Route path="/analytics" element={<AnalyticsPage />} />
           <Route path="/shared/:key" element={<SharedAssessmentPage />} />
         </Route>
@@ -94,6 +97,7 @@ function AppRoutes() {
         </Route>
         <Route element={<RequireRole roles={['student']} />}>
           <Route path="/student" element={<StudentPage />} />
+          <Route path="/student/results/:submissionId" element={<StudentResultPage />} />
         </Route>
       </Route>
       {/* Taking (or previewing) a test hides the sidebar, header and footer. */}

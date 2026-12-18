@@ -144,6 +144,7 @@ export const eduApi = {
   /** One request for every role; the server scopes the data to the signed-in user. */
   bootstrap: () => apiRequest<BootstrapData>('bootstrap'),
   // Paged lists: filtering, counting and paging happen on the server.
+  submission: (id: string) => apiRequest<Submission>(`submissions/${encodeURIComponent(id)}`),
   submissionPage: (params: PageParams, signal?: AbortSignal) => apiRequest<SubmissionPage>(`submissions/page${queryString(params)}`, 'GET', undefined, signal),
   assessmentPage: (params: PageParams, signal?: AbortSignal) => apiRequest<AssessmentPage>(`assessments/page${queryString(params)}`, 'GET', undefined, signal),
   studentPage: (params: PageParams, signal?: AbortSignal) => apiRequest<StudentPage>(`students/page${queryString(params)}`, 'GET', undefined, signal),
@@ -161,7 +162,9 @@ export const eduApi = {
 
   createClass: (data: CreateClassInput) => apiRequest<ClassRoom>('classes', 'POST', data),
   updateClass: (id: string, data: UpdateClassInput) => apiRequest<ClassRoom>(`classes/${encodeURIComponent(id)}`, 'PATCH', data),
-  deleteClass: (id: string) => apiRequest<{ id: string }>(`classes/${encodeURIComponent(id)}`, 'DELETE'),
+  /** `withStudents` also removes the class's students, their submissions and accounts. */
+  deleteClass: (id: string, withStudents = false) =>
+    apiRequest<{ id: string; deletedStudents: number }>(`classes/${encodeURIComponent(id)}${withStudents ? '?students=delete' : ''}`, 'DELETE'),
   staff: () => apiRequest<StaffMember[]>('staff'),
   createStudent: (data: CreateStudentInput) => apiRequest<Student>('students', 'POST', data),
   updateStudent: (id: string, data: Partial<CreateStudentInput>) => apiRequest<Student>(`students/${encodeURIComponent(id)}`, 'PATCH', data),
@@ -189,8 +192,11 @@ export const eduApi = {
   openShared: (key: string) => apiRequest<SharedAssessmentView>(`assessments/shared/${encodeURIComponent(key)}`),
   copyShared: (key: string, data: CopyAssessmentInput) => apiRequest<Assessment>(`assessments/shared/${encodeURIComponent(key)}/copy`, 'POST', data),
 
-  submit: (assessmentId: string, answers: Record<string, string>, timeSpentSeconds: number) =>
-    apiRequest<Submission>('submissions', 'POST', { assessmentId, answers, timeSpentSeconds }),
+  /** `retry`: a second go at the questions got wrong; the answers merge into the earlier submission. */
+  submit: (assessmentId: string, answers: Record<string, string>, timeSpentSeconds: number, retry = false) =>
+    apiRequest<Submission>('submissions', 'POST', { assessmentId, answers, timeSpentSeconds, retry }),
+  /** A picture or recording for a question (teachers); served from the returned url without sign-in. */
+  uploadMedia: (mime: string, data: string) => apiRequest<UploadedAsset>('media', 'POST', { mime, data }),
   review: (id: string, finalScore: number, teacherFeedback: string) =>
     apiRequest<Submission>(`submissions/${id}/review`, 'PATCH', { finalScore, teacherFeedback }),
 

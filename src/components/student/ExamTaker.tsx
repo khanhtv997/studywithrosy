@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useApp } from '../../context/AppContext';
-import { isChoiceQuestion, type Assessment, type Question } from '../../types';
+import { isChoiceQuestion, type Assessment, type Question, type Submission } from '../../types';
 import { Modal } from '../ui/Modal';
 import { RichText } from '../ui/RichText';
 import { formatInfo } from '../../../shared/exercise-formats';
@@ -18,8 +18,9 @@ import {
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { Eye, RotateCcw } from 'lucide-react';
-import { gradeSubmission, isManuallyGraded } from '../../utils/assessmentLogic';
+import { canRetry, gradeSubmission, isManuallyGraded, needsTeacherReview, wrongQuestionIds } from '../../utils/assessmentLogic';
 import { QuestionReview } from '../ui/QuestionReview';
+import { QuestionMedia } from '../ui/QuestionMedia';
 import { useI18n } from '../../i18n';
 
 /** What a teacher sees after a preview "submission": the automatic score and every question checked. */
@@ -41,7 +42,7 @@ function PreviewResult({ assessment, answers, onRestart, onExit }: { assessment:
           <div className="text-xs text-slate-600">{t('Điểm tự động')}</div>
         </div>
       </div>
-      <p className="mt-3 text-xs text-slate-600">{t('Học sinh thật sẽ không thấy điểm và đáp án cho tới khi thầy cô duyệt bài.')}</p>
+      <p className="mt-3 text-xs text-slate-600">{t('Học sinh thật thấy điểm và đáp án ngay nếu bài không có tự luận; có tự luận thì chờ thầy cô duyệt.')}</p>
       <div className="mt-4 flex flex-wrap gap-2">
         <button type="button" onClick={onRestart} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-slate-800 hover:bg-slate-50"><RotateCcw className="h-4 w-4" aria-hidden="true" />{t('Làm lại từ đầu')}</button>
         <button type="button" onClick={onExit} className="rounded-xl bg-slate-900 px-4 py-2 text-xs font-bold text-white hover:bg-slate-800">{t('Thoát xem trước')}</button>
@@ -56,15 +57,24 @@ function PreviewResult({ assessment, answers, onRestart, onExit }: { assessment:
 interface ExamTakerProps {
   assessment: Assessment;
   onExit: () => void;
+  /** Back to the student's page. */
   onCompleted: () => void;
+  /** Opens the saved submission's result page (score, answer key, explanations). */
+  onShowResult?: (submission: Submission) => void;
+  /** Starts a retry of the questions still wrong after this submission. */
+  onRetry?: () => void;
+  /** A retry: only these questions are asked and the answers merge into the earlier submission. */
+  retry?: { attempt: number; questionIds: string[] };
   /** Teacher preview: nothing is sent to the server; submitting grades locally and shows the result. */
   preview?: boolean;
 }
 
-export const ExamTaker: React.FC<ExamTakerProps> = ({ assessment, onExit, onCompleted, preview = false }) => {
+export const ExamTaker: React.FC<ExamTakerProps> = ({ assessment, onExit, onCompleted, onShowResult, onRetry, retry, preview = false }) => {
   const { submitAssessment, activeStudent } = useApp();
   const { t, locale } = useI18n();
   const [previewResult, setPreviewResult] = useState<Record<string, string> | null>(null);
+  // The saved submission; published at once when the test has no essay.
+  const [saved, setSaved] = useState<Submission | null>(null);
 
   const [currentIndex, setCurrentIndex] = useState(0);
   const [answers, setAnswers] = useState<Record<string, string>>({});
@@ -116,7 +126,10 @@ export const ExamTaker: React.FC<ExamTakerProps> = ({ assessment, onExit, onComp
     return () => window.removeEventListener('beforeunload', onBeforeUnload);
   }, [preview, isSubmittedSuccess]);
 
-  const questions = assessment.questions || [];
+  // Fixed on mount: a retry asks only the questions got wrong, and the list must not change mid-way.
+  const [questions] = useState<Question[]>(() => retry
+    ? (assessment.questions || []).filter(q => retry.questionIds.includes(q.id))
+    : assessment.questions || []);
   const currentQuestion: Question | undefined = questions[currentIndex];
 
   const handleAnswer = (value: string) => {
@@ -156,7 +169,8 @@ export const ExamTaker: React.FC<ExamTakerProps> = ({ assessment, onExit, onComp
     submittingRef.current = true;
     setSubmitting(true);
     setSubmitError(null);
-    try { await submitAssessment(assessment.id, answersRef.current, timeSpentRef.current); }
+    let submission: Submission;
+    try { submission = await submitAssessment(assessment.id, answersRef.current, timeSpentRef.current, !!retry); }
     catch (error) {
       submittingRef.current = false;
       setSubmitting(false);
@@ -166,6 +180,7 @@ export const ExamTaker: React.FC<ExamTakerProps> = ({ assessment, onExit, onComp
       return;
     }
     setSubmitting(false);
+    setSaved(submission);
     setIsSubmittedSuccess(true);
     setIsConfirmSubmitOpen(false);
 
@@ -216,6 +231,38 @@ export const ExamTaker: React.FC<ExamTakerProps> = ({ assessment, onExit, onComp
 
   if (preview && previewResult) {
     return <PreviewResult assessment={assessment} answers={previewResult} onRestart={restartPreview} onExit={onExit} />;
+  }
+
+  if (isSubmittedSuccess && saved?.status === 'published') {
+    // Graded at once: the score, how many were right, and the way to the explanations or another try.
+    const score = saved.finalScore ?? saved.autoScore;
+    const graded = gradeSubmission(assessment.questions, saved.answers);
+    const stillWrong = wrongQuestionIds(assessment.questions, saved.answers);
+    const retryAllowed = canRetry(assessment) && stillWrong.length > 0 && !!onRetry;
+    return (
+      <div className="max-w-2xl mx-auto my-12 p-8 bg-white rounded-3xl border border-slate-200 shadow-xl text-center space-y-6 animate-in zoom-in-95 duration-200">
+        <div className={`mx-auto grid h-24 w-24 place-items-center rounded-3xl text-3xl font-extrabold shadow-md ${score >= 8 ? 'bg-emerald-100 text-emerald-700' : score >= 5 ? 'bg-amber-100 text-amber-700' : 'bg-rose-100 text-rose-700'}`}>
+          {score}
+        </div>
+        <div>
+          <span className="inline-block px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 mb-2">
+            {retry ? t('Đã chấm xong lần làm lại thứ {number}', { number: retry.attempt }) : t('Đã chấm xong')}
+          </span>
+          <h2 className="text-2xl font-bold text-slate-900">{t('Em được {score} / 10 điểm', { score })}</h2>
+          <p className="text-sm text-slate-700 mt-2 max-w-md mx-auto leading-relaxed">
+            {t('Đúng {correct} / {total} câu.', { correct: graded.correctTotal, total: assessment.questions.length })}{' '}
+            {stillWrong.length > 0
+              ? t('Còn {count} câu chưa đúng: em xem giải thích rồi làm lại cho chắc nhé.', { count: stillWrong.length })
+              : t('Tuyệt vời, em đã làm đúng hết!')}
+          </p>
+        </div>
+        <div className="flex flex-wrap justify-center gap-2">
+          {retryAllowed && <button type="button" onClick={onRetry} className="btn btn-primary btn-md"><RotateCcw className="h-4 w-4" aria-hidden="true" />{t('Làm lại {count} câu sai', { count: stillWrong.length })}</button>}
+          <button type="button" onClick={() => onShowResult?.(saved)} className={`btn btn-md ${retryAllowed ? 'btn-secondary' : 'btn-primary'}`}><BookOpen className="h-4 w-4" aria-hidden="true" />{t('Xem đáp án & giải thích')}</button>
+          <button type="button" onClick={onCompleted} className="btn btn-ghost btn-md">{t('Về trang của em')}</button>
+        </div>
+      </div>
+    );
   }
 
   if (isSubmittedSuccess) {
@@ -291,6 +338,7 @@ export const ExamTaker: React.FC<ExamTakerProps> = ({ assessment, onExit, onComp
                 <span>{preview ? t('Xem trước với vai trò học sinh') : t('Học sinh: {name}', { name: activeStudent?.name ?? '' })}</span>
                 <span>•</span>
                 <span>{t('Câu {number} / {total}', { number: currentIndex + 1, total: questions.length })}</span>
+                {retry && <><span>•</span><span className="rounded-full bg-amber-100 px-2 py-0.5 font-bold text-amber-900">{t('Làm lại {count} câu sai · lần {number}', { count: questions.length, number: retry.attempt })}</span></>}
               </div>
             </div>
           </div>
@@ -391,6 +439,8 @@ export const ExamTaker: React.FC<ExamTakerProps> = ({ assessment, onExit, onComp
             {formatInfo(currentQuestion.format) && (
               <p className="text-xs font-semibold italic text-indigo-700">{t(formatInfo(currentQuestion.format)!.instruction)}</p>
             )}
+
+            <QuestionMedia question={currentQuestion} />
 
             {/* Question Stem Text */}
             <div className="text-base sm:text-lg font-bold text-slate-900 leading-relaxed">
@@ -580,7 +630,9 @@ export const ExamTaker: React.FC<ExamTakerProps> = ({ assessment, onExit, onComp
               </div>
             )}
             <p className="text-[11px] text-slate-700">
-              {t('Sau khi nộp, hệ thống tự chấm và chờ thầy cô duyệt trước khi công bố kết quả.')}
+              {needsTeacherReview(assessment.questions)
+                ? t('Sau khi nộp, hệ thống tự chấm và chờ thầy cô duyệt trước khi công bố kết quả.')
+                : t('Sau khi nộp, hệ thống chấm ngay: em xem được điểm, đáp án và giải thích.')}
             </p>
           </div>
         </Modal>

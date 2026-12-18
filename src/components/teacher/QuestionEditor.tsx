@@ -1,4 +1,7 @@
-import { AlertTriangle, Check, Trash2 } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { AlertTriangle, Check, ImagePlus, Music, Trash2, X } from 'lucide-react';
+import { eduApi } from '../../api/client';
+import { QuestionMedia } from '../ui/QuestionMedia';
 import { EXERCISE_FORMATS, formatInfo } from '../../../shared/exercise-formats';
 import { isChoiceQuestion, type ExerciseFormat, type Question, type SchoolLevel } from '../../types';
 import { UnderlineInput } from '../ui/UnderlineInput';
@@ -32,6 +35,50 @@ export function withFormat(q: DraftQuestion, format: ExerciseFormat): DraftQuest
       : choice ? 'A' : info.type === 'true_false' ? 'T' : '',
     readingPassage: info.usesPassage ? q.readingPassage ?? '' : q.readingPassage,
   };
+}
+
+const IMAGE_TYPES = /^image\/(png|jpeg|webp|gif)$/;
+const AUDIO_TYPES = /^audio\/(mpeg|mp4|x-m4a|wav|x-wav|ogg|webm)$/;
+
+/** Reads a picked file as base64 and uploads it; resolves to the file's URL. */
+async function uploadMedia(file: File, kind: 'image' | 'audio') {
+  if (!(kind === 'image' ? IMAGE_TYPES : AUDIO_TYPES).test(file.type)) throw new Error(kind === 'image' ? 'PNG, JPG, WEBP, GIF' : 'MP3, M4A, WAV, OGG');
+  if (file.size > (kind === 'image' ? 4 : 15) * 1024 * 1024) throw new Error(kind === 'image' ? '4 MB' : '15 MB');
+  const data = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).split(',')[1] ?? '');
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(file);
+  });
+  return (await eduApi.uploadMedia(file.type, data)).url;
+}
+
+/** "Add picture" / "Add recording" with the current file shown, for signs and listening sections. */
+function MediaPicker({ kind, value, onChange, label }: { kind: 'image' | 'audio'; value: string | undefined; onChange: (url: string) => void; label: string }) {
+  const { t } = useI18n();
+  const input = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const pick = async (file: File | undefined) => {
+    if (!file) return;
+    setBusy(true);
+    setError(null);
+    try { onChange(await uploadMedia(file, kind)); }
+    catch (cause) { setError(cause instanceof Error ? cause.message : String(cause)); }
+    finally { setBusy(false); if (input.current) input.current.value = ''; }
+  };
+  const Icon = kind === 'image' ? ImagePlus : Music;
+  return <div className="text-[11px] font-bold text-slate-700">{label}
+    <div className="mt-1 flex flex-wrap items-center gap-2">
+      <input ref={input} type="file" className="hidden" accept={kind === 'image' ? 'image/png,image/jpeg,image/webp,image/gif' : 'audio/*'} onChange={e => void pick(e.target.files?.[0])} />
+      <button type="button" disabled={busy} onClick={() => input.current?.click()} className="btn btn-secondary btn-sm">
+        <Icon size={14} aria-hidden="true" />{busy ? t('Đang tải lên...') : value ? t('Thay file') : kind === 'image' ? t('Thêm ảnh') : t('Thêm file ghi âm')}
+      </button>
+      {value && <button type="button" onClick={() => onChange('')} className="btn btn-ghost btn-sm text-rose-600"><X size={14} aria-hidden="true" />{t('Bỏ')}</button>}
+      {error && <span role="alert" className="font-normal text-rose-600">{error}</span>}
+    </div>
+    {value && <div className="mt-2"><QuestionMedia question={kind === 'image' ? { imageUrl: value } : { audioUrl: value }} compact /></div>}
+  </div>;
 }
 
 /** Problems that would make the API reject this question, or null. Returns the Vietnamese key; translate with t(). */
@@ -82,6 +129,9 @@ export function QuestionEditor({ question: q, index, level, onChange, onDelete }
       </div>
     </div>
     {info && <p className="text-[11px] italic text-indigo-700">{t(info.instruction)}</p>}
+
+    {(info?.usesAudio || q.audioUrl) && <MediaPicker kind="audio" value={q.audioUrl} onChange={audioUrl => update({ audioUrl })} label={t('File ghi âm (các câu cùng phần nghe dùng chung một file)')} />}
+    {(info?.usesImage || q.imageUrl) && <MediaPicker kind="image" value={q.imageUrl} onChange={imageUrl => update({ imageUrl })} label={t('Ảnh biển báo / thông báo')} />}
 
     {(info?.usesPassage || q.readingPassage !== undefined) && <div className="text-[11px] font-bold text-slate-700">{t('Đoạn văn')}
       <UnderlineInput multiline ariaLabel={t('Đoạn văn câu {n}', { n: index + 1 })} value={q.readingPassage || ''} onChange={readingPassage => update({ readingPassage })} className="mt-1 is-passage" />

@@ -172,8 +172,10 @@ const en: Record<string, string> = {
   'Chọn {name}': 'Select {name}',
   // Deleting a class
   'Xóa lớp': 'Delete class',
-  'Lớp "{name}" vẫn còn {count} học sinh nên chưa xóa được.': '"{name}" still has {count} students, so it cannot be deleted yet.',
-  'Hãy chuyển học sinh sang lớp khác hoặc xóa họ trước (chọn bằng ô đánh dấu ở danh sách học sinh).': 'Move the students to another class or delete them first (select them with the checkboxes in the student list).',
+  'Xóa lớp và {count} học sinh': 'Delete class and {count} students',
+  'Lớp vẫn còn {count} học sinh. Xóa lớp sẽ xóa luôn các học sinh này cùng {submissions} bài đã nộp và tài khoản đăng nhập của các em.': 'The class still has {count} students. Deleting it also deletes those students, their {submissions} submissions and their sign-in accounts.',
+  'Nếu muốn giữ học sinh, hãy chuyển các em sang lớp khác trước.': 'To keep the students, move them to another class first.',
+  'Tôi hiểu, xóa cả {count} học sinh của lớp': 'I understand, delete the {count} students as well',
   'Mở danh sách học sinh của lớp': 'Open this class\'s students',
   'Bạn có chắc muốn xóa lớp "{name}"?': 'Are you sure you want to delete the class "{name}"?',
   'Lớp sẽ được gỡ khỏi {count} đề đã giao; đề nào không còn lớp nào sẽ trở về nháp.': 'The class will be removed from {count} assessments; any left with no class goes back to draft.',

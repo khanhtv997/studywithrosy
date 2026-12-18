@@ -4,6 +4,7 @@ import { AlertCircle, BookOpen, CheckCircle, FileCheck2, FilePenLine, FileText, 
 import { useApp } from '../../context/AppContext';
 import { eduApi } from '../../api/client';
 import { formatInfo, levelFromGrade } from '../../../shared/exercise-formats';
+import { canRetry } from '../../utils/assessmentLogic';
 import type { Assessment, ExerciseFormat, SchoolLevel } from '../../types';
 import { Link } from 'react-router';
 import { ArrowLeft, Eye, Lock } from 'lucide-react';
@@ -93,6 +94,8 @@ export const AssessmentComposer: React.FC<AssessmentComposerProps> = ({ onCancel
   });
   const [level, setLevel] = useState<SchoolLevel>(() => editing?.level ?? levelFromGrade(classes.find(c => c.id === (selectedClassId || classes[0]?.id))?.grade));
   const [durationMinutes, setDurationMinutes] = useState(editing?.durationMinutes || 45);
+  // Retrying wrong questions: on for homework unless the teacher turns it off, off for exams unless turned on.
+  const [allowRetry, setAllowRetry] = useState(() => editing ? canRetry(editing) : false);
   const [dueDate, setDueDate] = useState(() => toLocalInput(editing ? new Date(editing.dueDate) : new Date(Date.now() + 14 * 86400000)));
   const [description, setDescription] = useState(() => editing ? editing.description : t('Bài làm được chấm tự động. Thầy cô sẽ duyệt kết quả và gửi nhận xét cho từng em.'));
   const [questions, setQuestions] = useState<DraftQuestion[]>(() => editing?.questions ?? []);
@@ -159,11 +162,13 @@ export const AssessmentComposer: React.FC<AssessmentComposerProps> = ({ onCancel
     const info = formatInfo(newFormat)!;
     // Passage formats usually continue the previous passage, so reuse it.
     const previousPassage = info.usesPassage ? [...prev].reverse().find(q => q.readingPassage)?.readingPassage : undefined;
+    const previousAudio = info.usesAudio ? [...prev].reverse().find(q => q.audioUrl)?.audioUrl : undefined;
     const draft: DraftQuestion = {
       id: `q-new-${Date.now()}-${++newQuestionCounter}`, order: prev.length + 1, type: info.type, format: info.value,
       text: info.template.text, options: info.template.options, correctAnswer: info.template.correctAnswer,
       grammarTopic: info.template.grammarTopic, explanation: info.template.explanation ?? '', points: 1,
       readingPassage: info.usesPassage ? previousPassage ?? info.template.readingPassage ?? '' : undefined,
+      audioUrl: previousAudio,
     };
     return [...prev, withFormat(draft, info.value)];
   });
@@ -178,7 +183,7 @@ export const AssessmentComposer: React.FC<AssessmentComposerProps> = ({ onCancel
         await updateAssessment(editing.id, {
           title: title.trim(), type, level, classIds: targetClassIds, description,
           durationMinutes: type === 'exam' ? durationMinutes : 0,
-          dueDate: new Date(dueDate).toISOString(),
+          dueDate: new Date(dueDate).toISOString(), allowRetry,
           ...(questionsLocked ? {} : { questions: questions.map(({ answerSource: _source, ...q }, i) => ({ ...q, order: i + 1 })) }),
           status,
         });
@@ -194,7 +199,7 @@ export const AssessmentComposer: React.FC<AssessmentComposerProps> = ({ onCancel
         classIds: targetClassIds,
         description,
         durationMinutes: type === 'exam' ? durationMinutes : 0,
-        dueDate: new Date(dueDate).toISOString(),
+        dueDate: new Date(dueDate).toISOString(), allowRetry,
         // answerSource is editor-only; drop it before saving.
         questions: questions.map(({ answerSource: _source, ...q }, i) => ({ ...q, order: i + 1 })),
         status,
@@ -215,7 +220,7 @@ export const AssessmentComposer: React.FC<AssessmentComposerProps> = ({ onCancel
   const inputClass = 'w-full text-xs px-3 py-1.5 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:outline-hidden';
 
   // When editing, "dirty" means anything differs from what was loaded.
-  const snapshot = JSON.stringify([title, type, targetClassIds, level, durationMinutes, dueDate, description, questions]);
+  const snapshot = JSON.stringify([title, type, targetClassIds, level, durationMinutes, dueDate, description, questions, allowRetry]);
   const [initialSnapshot] = useState(snapshot);
   const dirty = editing ? snapshot !== initialSnapshot : questions.length > 0 || examText.trim() !== '' || file !== null;
   // Warn before a reload or tab close would throw away an exam in progress.
@@ -381,8 +386,12 @@ export const AssessmentComposer: React.FC<AssessmentComposerProps> = ({ onCancel
             <SelectField ariaLabel={t('Cấp học')} value={level} onValueChange={v => setLevel(v as SchoolLevel)} className="mt-1 w-full" compact
               options={[{ value: 'THCS', label: t('THCS') }, { value: 'THPT', label: t('THPT') }]} />
           </div>
-          <label className="block text-[11px] font-bold text-slate-700 sm:col-span-2 lg:col-span-4">{t('Ghi chú cho học sinh')}
+          <label className="block text-[11px] font-bold text-slate-700 sm:col-span-2 lg:col-span-3">{t('Ghi chú cho học sinh')}
             <input type="text" value={description} onChange={e => setDescription(e.target.value)} className={`mt-1 ${inputClass}`} />
+          </label>
+          <label className="flex items-start gap-2 self-end rounded-xl border border-slate-200 bg-white p-2.5 text-[11px] font-bold text-slate-700">
+            <input type="checkbox" className="mt-0.5 h-4 w-4 cursor-pointer accent-indigo-600" checked={allowRetry} onChange={e => setAllowRetry(e.target.checked)} />
+            <span>{t('Cho phép làm lại câu sai')}<span className="mt-0.5 block font-normal text-slate-500">{t('Học sinh xem giải thích rồi làm lại; thầy cô thấy điểm từng lần.')}</span></span>
           </label>
         </div>
 

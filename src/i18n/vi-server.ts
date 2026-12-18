@@ -51,6 +51,9 @@ const vi: Record<string, string> = {
   'Comment not found': 'Không tìm thấy bình luận',
   'Message not found': 'Không tìm thấy tin nhắn',
   'Image not found': 'Không tìm thấy ảnh',
+  'Audio must be smaller than 15 MB': 'File ghi âm phải nhỏ hơn 15 MB',
+  'The file does not match its type': 'File không đúng định dạng đã khai báo',
+  'Media must be an https URL or an uploaded file': 'Ảnh/âm thanh phải là file đã tải lên hoặc đường dẫn https',
   'Image must be smaller than 4 MB': 'Ảnh phải nhỏ hơn 4 MB',
   'The file is not a valid image': 'Tệp không phải là ảnh hợp lệ',
 };

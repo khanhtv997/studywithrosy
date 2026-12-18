@@ -3,6 +3,9 @@ import { EXERCISE_FORMATS } from '../../shared/exercise-formats';
 import { normalizeTrueFalse } from '../../shared/grading';
 import type { ExerciseFormat } from '../../shared/types';
 
+/** Media served by this app or over https; an empty string clears it. */
+const mediaUrl = z.string().trim().max(2000).regex(/^(https:\/\/|\/api\/site\/assets\/)/, 'Media must be an https URL or an uploaded file').or(z.literal('')).optional();
+
 const QUESTION_TYPES = ['multiple_choice', 'fill_blank', 'reading_comprehension', 'sentence_transformation', 'true_false', 'essay'] as const;
 const FORMATS = EXERCISE_FORMATS.map(f => f.value) as [ExerciseFormat, ...ExerciseFormat[]];
 
@@ -15,6 +18,7 @@ const questionSchema = z.object({
   correctAnswer: z.string().trim(),
   grammarTopic: z.string().default(''), explanation: z.string().default(''),
   points: z.number().positive(), readingPassage: z.string().optional(),
+  imageUrl: mediaUrl, audioUrl: mediaUrl,
 }).superRefine((q, ctx) => {
   const choice = q.type === 'multiple_choice' || q.type === 'reading_comprehension';
   if (choice) {

@@ -1,14 +1,14 @@
-import React, { useState } from 'react';
-import { useNavigate } from 'react-router';
+import React from 'react';
+import { Link, useNavigate } from 'react-router';
 import {
   ArrowRight, Award, Bell, BookOpen, CalendarClock, CheckCircle2, ClipboardList, Clock, Hourglass,
   MessageSquare, PartyPopper, Play, RotateCcw, Send, TrendingUp,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
-import type { Assessment, Submission } from '../../types';
+import type { Assessment } from '../../types';
 import { PageHeader, StatCard } from '../ui/PageHeader';
 import { StudentAvatar } from '../ui/StudentAvatar';
-import { ExamResultView } from './ExamResultView';
+import { attemptsOf, canRetry, wrongQuestionIds } from '../../utils/assessmentLogic';
 import { useI18n } from '../../i18n';
 
 const isOpen = (assessment: Assessment) => assessment.status === 'published' && new Date(assessment.dueDate).getTime() >= Date.now();
@@ -28,7 +28,6 @@ export const StudentDashboard: React.FC = () => {
   const { activeStudent, classes, assessments, submissions, currentStudentId } = useApp();
   const navigate = useNavigate();
   const { t, locale } = useI18n();
-  const [viewingResult, setViewingResult] = useState<{ assessment: Assessment; submission: Submission } | null>(null);
   const startExam = (item: Assessment) => navigate(`/student/assessments/${encodeURIComponent(item.id)}`);
 
   const studentClass = classes.find(c => c.id === activeStudent?.classId);
@@ -77,7 +76,7 @@ export const StudentDashboard: React.FC = () => {
             {[
               { icon: Bell, title: 'Nhận bài', text: 'Chuông thông báo báo cho em khi có bài mới.' },
               { icon: Send, title: 'Làm và nộp', text: 'Bấm "Làm bài", trả lời rồi nộp trước hạn.' },
-              { icon: Award, title: 'Xem kết quả', text: 'Điểm, nhận xét và lời giải hiện sau khi thầy cô duyệt.' },
+              { icon: Award, title: 'Xem kết quả', text: 'Bài trắc nghiệm có điểm và lời giải ngay; bài có tự luận chờ thầy cô chấm.' },
             ].map(({ icon: Icon, title, text }, i) => <li key={title} className="rounded-2xl border border-slate-200 bg-slate-50/60 p-4">
               <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
                 <span className="grid h-7 w-7 place-items-center rounded-lg bg-white text-indigo-600 shadow-xs"><Icon size={15} aria-hidden="true" /></span>
@@ -144,7 +143,7 @@ export const StudentDashboard: React.FC = () => {
           <div className="empty-state">
             <Award size={30} aria-hidden="true" />
             <strong>{t('Chưa có bài nào được chấm')}</strong>
-            <span className="text-sm">{t('Điểm và nhận xét sẽ hiện ở đây sau khi thầy cô duyệt bài.')}</span>
+            <span className="text-sm">{t('Bài trắc nghiệm có điểm ngay khi nộp; bài có tự luận hiện sau khi thầy cô chấm.')}</span>
           </div>
         ) : (
           <ul className="divide-y divide-slate-100">
@@ -152,22 +151,27 @@ export const StudentDashboard: React.FC = () => {
               const assessment = assessmentById.get(sub.assessmentId);
               if (!assessment) return null;
               const score = sub.finalScore ?? 0;
+              const wrong = wrongQuestionIds(assessment.questions, sub.answers).length;
+              const tries = attemptsOf(sub).length;
               return <li key={sub.id} className="flex flex-col gap-3 px-5 py-4 lg:flex-row lg:items-center">
                 <div className={`grid h-14 w-14 shrink-0 place-items-center rounded-2xl text-lg font-extrabold ${score >= 8 ? 'bg-emerald-50 text-emerald-700' : score >= 5 ? 'bg-amber-50 text-amber-700' : 'bg-rose-50 text-rose-700'}`}>{score}</div>
                 <div className="min-w-0 flex-1">
                   <div className="font-semibold text-slate-900">{assessment.title}</div>
-                  <div className="text-xs text-slate-500">{t('{count} câu · nộp lúc {date}', { count: assessment.questions.length, date: formatDate(sub.submittedAt, locale) })}</div>
+                  <div className="text-xs text-slate-500">
+                    {t('{count} câu · nộp lúc {date}', { count: assessment.questions.length, date: formatDate(sub.submittedAt, locale) })}
+                    {tries > 1 && ` · ${t('đã làm {count} lần', { count: tries })}`}
+                    {!sub.isReviewed && ` · ${t('điểm tự chấm')}`}
+                  </div>
                   {sub.teacherFeedback && <p className="mt-1.5 flex items-start gap-1.5 text-[13px] italic text-indigo-900">
                     <MessageSquare size={14} className="mt-0.5 shrink-0 text-indigo-500" aria-hidden="true" /><span className="line-clamp-2">“{sub.teacherFeedback}”</span>
                   </p>}
                 </div>
                 <div className="flex shrink-0 flex-wrap gap-2">
-                  {assessment.allowRetry && isOpen(assessment) && <button type="button"
-                    onClick={() => { if (window.confirm(t('Làm lại sẽ thay thế bài đã nộp và điểm hiện tại. Em muốn làm lại?'))) startExam(assessment); }}
-                    className="btn btn-secondary btn-sm"><RotateCcw size={14} aria-hidden="true" />{t('Làm lại')}</button>}
-                  <button type="button" onClick={() => setViewingResult({ assessment, submission: sub })} className="btn btn-primary btn-sm">
+                  {canRetry(assessment) && isOpen(assessment) && wrong > 0 && <button type="button" onClick={() => startExam(assessment)}
+                    className="btn btn-secondary btn-sm"><RotateCcw size={14} aria-hidden="true" />{t('Làm lại {count} câu sai', { count: wrong })}</button>}
+                  <Link to={`/student/results/${encodeURIComponent(sub.id)}`} className="btn btn-primary btn-sm">
                     {t('Xem bài giải')}<ArrowRight size={14} aria-hidden="true" />
-                  </button>
+                  </Link>
                 </div>
               </li>;
             })}
@@ -176,6 +180,5 @@ export const StudentDashboard: React.FC = () => {
       </section>
     </>}
 
-    {viewingResult && <ExamResultView assessment={viewingResult.assessment} submission={viewingResult.submission} onClose={() => setViewingResult(null)} />}
   </div>;
 };

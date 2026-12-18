@@ -1,10 +1,10 @@
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import type { AppUser, Submission, SubmissionPage } from '../../shared/types';
+import type { AppUser, Submission, SubmissionAttempt, SubmissionPage } from '../../shared/types';
 import { likePattern, optionalFilter, pageFields, SqlFilter, toNumber } from '../common/paging';
 import { visibleAssessmentSql } from '../assessments/visibility';
-import { gradeSubmission } from '../../shared/grading';
+import { attemptsOf, canRetry, gradeSubmission, mergeRetryAnswers, needsTeacherReview } from '../../shared/grading';
 import { AssessmentsService } from '../assessments/assessments.service';
 import { ClassesService } from '../classes/classes.service';
 import { validate } from '../common/validate';
@@ -85,6 +85,11 @@ export class SubmissionsService {
     }
     throw new NotFoundException(`Submission ${id} not found`);
   }
+  /**
+   * Records an attempt. A test without essays is graded and published at once; one with an essay
+   * waits for the teacher. A later submission is a retry of the questions got wrong: the answers
+   * are merged into the earlier submission and every attempt is kept in its history.
+   */
   async submit(body: unknown) {
     const data = validate(submitSchema, body);
     const assessment = await this.assessments.findOne(data.assessmentId);
@@ -94,23 +99,36 @@ export class SubmissionsService {
     if (Date.parse(assessment.dueDate) < Date.now()) throw new BadRequestException('Assessment deadline has passed');
     const repo = this.db.repository<Submission>('submissions');
     const [previous] = await repo.where({ assessment_id: assessment.id, student_id: student.id });
-    if (previous && !assessment.allowRetry) throw new ConflictException('Already submitted');
-    const item: Submission = { id: `sub-${randomUUID()}`, assessmentId: assessment.id, studentId: student.id,
-      studentName: student.name, studentAvatar: student.avatar, submittedAt: new Date().toISOString(),
-      answers: data.answers, timeSpentSeconds: data.timeSpentSeconds,
-      autoScore: gradeSubmission(assessment.questions, data.answers).autoScore,
-      finalScore: null, isReviewed: false, teacherFeedback: '', status: 'pending_review' };
+    if (previous && !canRetry(assessment)) throw new ConflictException('Already submitted');
+    if (previous && previous.status !== 'published') throw new ConflictException('Submission is waiting for review');
+
+    const answers = previous ? mergeRetryAnswers(assessment.questions, previous.answers, data.answers) : data.answers;
+    const autoScore = gradeSubmission(assessment.questions, answers).autoScore;
+    const pending = needsTeacherReview(assessment.questions);
+    const submittedAt = new Date().toISOString();
+    const earlier = previous ? attemptsOf(previous) : [];
+    const attempt: SubmissionAttempt = {
+      number: earlier.length + 1, submittedAt, answers, autoScore, timeSpentSeconds: data.timeSpentSeconds,
+      questionIds: previous ? Object.keys(data.answers).filter(id => answers[id] === data.answers[id]) : assessment.questions.map(q => q.id),
+    };
+    const item: Submission = {
+      id: previous?.id ?? `sub-${randomUUID()}`, assessmentId: assessment.id, studentId: student.id,
+      studentName: student.name, studentAvatar: student.avatar, submittedAt, answers, autoScore,
+      timeSpentSeconds: earlier.reduce((sum, a) => sum + a.timeSpentSeconds, data.timeSpentSeconds),
+      // A retry of a graded essay test needs grading again; the earlier feedback stays visible meanwhile.
+      finalScore: pending ? null : autoScore, isReviewed: false, teacherFeedback: pending ? previous?.teacherFeedback ?? '' : '',
+      status: pending ? 'pending_review' : 'published', attempts: [...earlier, attempt],
+    };
     await this.db.transaction(async () => {
-      if (previous) await repo.delete(previous.id);
-      await repo.insert(item);
-      // A retry replaces a reviewed attempt, so the student's average must drop that score.
-      if (previous?.status === 'published') await this.students.refreshStatistics(student.id);
+      if (previous) await repo.update(item); else await repo.insert(item);
+      // The student's average follows published scores, so it changes with an auto-published attempt or a retry of one.
+      if (!pending || previous?.status === 'published') await this.students.refreshStatistics(student.id);
       // Only the teacher who set the test hears about it; older tests without an owner go to the class's teachers.
       const notice = {
         type: 'submission_received' as const,
-        title: `${student.name} đã nộp bài${previous ? ' (làm lại)' : ''}`,
-        body: `${assessment.title} · chờ chấm và duyệt`,
-        link: `/grading?assessment=${encodeURIComponent(assessment.id)}`,
+        title: `${student.name} đã nộp bài${previous ? ` (lần ${attempt.number})` : ''}`,
+        body: `${assessment.title} · ${pending ? 'chờ chấm và duyệt' : `tự chấm ${autoScore}/10`}`,
+        link: `/grading/${encodeURIComponent(item.id)}`,
       };
       if (assessment.ownerId) await this.notifications.notifyUsers([assessment.ownerId], notice);
       else await this.notifications.notifyClassTeachers(student.classId, notice);

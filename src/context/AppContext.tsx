@@ -18,8 +18,8 @@ interface AppContextType {
   dataVersion: number;
   addClass: (data: CreateClassInput) => Promise<void>;
   updateClass: (id: string, data: UpdateClassInput) => Promise<void>;
-  /** Only an empty class can be deleted. */
-  deleteClass: (id: string) => Promise<void>;
+  /** `withStudents` also removes the class's students, their submissions and student accounts. */
+  deleteClass: (id: string, withStudents?: boolean) => Promise<void>;
   addStudent: (data: CreateStudentInput) => Promise<void>;
   updateStudent: (id: string, data: Partial<CreateStudentInput>) => Promise<void>;
   /** Also removes their submissions and student accounts. */
@@ -28,7 +28,8 @@ interface AppContextType {
   createAssessment: (data: CreateAssessmentInput) => Promise<Assessment>;
   updateAssessment: (id: string, data: UpdateAssessmentInput) => Promise<void>;
   deleteAssessment: (id: string) => Promise<void>;
-  submitAssessment: (assessmentId: string, answers: Record<string, string>, timeSpentSeconds: number) => Promise<Submission>;
+  /** Returns the saved submission; a published one carries the score. `retry` merges the answers into the earlier submission. */
+  submitAssessment: (assessmentId: string, answers: Record<string, string>, timeSpentSeconds: number, retry?: boolean) => Promise<Submission>;
   reviewSubmission: (submissionId: string, finalScore: number, teacherFeedback: string) => Promise<void>;
   activeStudent: Student | undefined; activeClass: ClassRoom | undefined; pendingReviewsCount: number;
 }
@@ -140,7 +141,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     classes, students, assessments, submissions, loading, error, clearError: () => setError(null), reloadData, syncData, dataVersion,
     addClass: async data => { const item = await run(() => eduApi.createClass(data)); setSelectedClassId(item.id); },
     updateClass: async (id, data) => { await run(() => eduApi.updateClass(id, data)); },
-    deleteClass: async id => { await run(() => eduApi.deleteClass(id)); },
+    deleteClass: async (id, withStudents) => { await run(() => eduApi.deleteClass(id, withStudents)); },
     addStudent: async data => { await run(() => eduApi.createStudent(data)); },
     updateStudent: async (id, data) => { await run(() => eduApi.updateStudent(id, data)); },
     deleteStudents: async ids => { await run(() => eduApi.deleteStudents(ids)); },
@@ -148,7 +149,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     createAssessment: data => run(() => eduApi.createAssessment(data)),
     updateAssessment: async (id, data) => { await run(() => eduApi.updateAssessment(id, data)); },
     deleteAssessment: async id => { await run(() => eduApi.deleteAssessment(id)); },
-    submitAssessment: (assessmentId, answers, timeSpentSeconds) => run(() => eduApi.submit(assessmentId, answers, timeSpentSeconds)),
+    submitAssessment: (assessmentId, answers, timeSpentSeconds, retry) => run(() => eduApi.submit(assessmentId, answers, timeSpentSeconds, retry)),
     reviewSubmission: async (id, finalScore, teacherFeedback) => { await run(() => eduApi.review(id, finalScore, teacherFeedback)); },
     activeStudent: students.find(s => s.id === currentStudentId),
     activeClass: classes.find(c => c.id === selectedClassId) || classes[0],

@@ -1,4 +1,4 @@
-import type { Question } from './types';
+import type { Assessment, Question, Submission, SubmissionAttempt } from './types';
 
 /**
  * Normalizes answer text for loose comparison in fill_in_blank or sentence transformations
@@ -110,3 +110,35 @@ export function gradeSubmission(
   };
 }
 
+
+/** Whether students may retry the questions they got wrong: homework by default, exams only when the teacher allows it. */
+export const canRetry = (assessment: Pick<Assessment, 'type' | 'allowRetry'>) => assessment.allowRetry ?? assessment.type === 'homework';
+
+/** Whether the teacher must grade it before the score shows: true when there is an essay. */
+export const needsTeacherReview = (questions: Pick<Question, 'type'>[]) => questions.some(isManuallyGraded);
+
+/** The attempt history; a submission from before retries were recorded counts as one attempt. */
+export function attemptsOf(submission: Submission): SubmissionAttempt[] {
+  if (submission.attempts?.length) return submission.attempts;
+  return [{ number: 1, submittedAt: submission.submittedAt, answers: submission.answers, autoScore: submission.autoScore,
+    timeSpentSeconds: submission.timeSpentSeconds, questionIds: Object.keys(submission.answers) }];
+}
+
+/** Ids of the automatically graded questions answered wrongly or left blank: what a retry asks again. */
+export function wrongQuestionIds(questions: Question[], answers: Record<string, string>): string[] {
+  return questions.filter(q => !isManuallyGraded(q) && !isAnswerCorrect(q, answers[q.id])).map(q => q.id);
+}
+
+/**
+ * Answers after a retry: a question already right keeps its answer, a wrong or blank one takes the new
+ * answer when one was given, and an essay takes a new answer only when one was written.
+ */
+export function mergeRetryAnswers(questions: Question[], previous: Record<string, string>, retry: Record<string, string>): Record<string, string> {
+  const merged: Record<string, string> = { ...previous };
+  for (const q of questions) {
+    const fresh = retry[q.id]?.trim();
+    if (!fresh) continue;
+    if (isManuallyGraded(q) || !isAnswerCorrect(q, previous[q.id])) merged[q.id] = retry[q.id];
+  }
+  return merged;
+}

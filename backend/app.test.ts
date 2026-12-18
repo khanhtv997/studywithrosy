@@ -84,7 +84,9 @@ test('Nest API persists the class, assessment and review workflow', { skip: !pro
     assert.equal(account.data.passwordHash, undefined);
     const assessment = await request('assessments', 'POST', { title: 'Test exam', type: 'exam', classIds: [classroom.data.id], durationMinutes: 10,
       dueDate: '2099-01-01T00:00:00Z', status: 'published', questions: [{ id: 'q-test', order: 1, text: 'Choose A', type: 'multiple_choice',
-        options: ['A. yes', 'B. no'], correctAnswer: 'A', grammarTopic: 'Test', explanation: 'A', points: 1 }] });
+        options: ['A. yes', 'B. no'], correctAnswer: 'A', grammarTopic: 'Test', explanation: 'A', points: 1 },
+        // The essay keeps this test waiting for the teacher's review.
+        { id: 'q-essay', order: 2, text: 'Write', type: 'essay', correctAnswer: '', grammarTopic: 'Writing', explanation: '', points: 1 }] });
     assert.equal(assessment.status, 201);
     const studentLogin = await request('auth/login', 'POST', { email: 'test@example.com', password: 'Student@123456' });
     assert.equal(studentLogin.status, 201);
@@ -113,7 +115,7 @@ test('Nest API persists the class, assessment and review workflow', { skip: !pro
     const staffInbox = await request('notifications');
     const received = staffInbox.data.items.find((n: any) => n.type === 'submission_received');
     assert.ok(received);
-    assert.equal(received.link, `/grading?assessment=${encodeURIComponent(assessment.data.id)}`);
+    assert.equal(received.link, `/grading/${encodeURIComponent(submission.data.id)}`);
     // Another user's notification is not visible to mark as read.
     assert.equal((await request(`notifications/${studentInbox.data.items[0].id}/read`, 'PATCH')).status, 404);
     assert.equal((await request(`notifications/${received.id}/read`, 'PATCH')).status, 200);
@@ -140,8 +142,52 @@ test('Nest API persists the class, assessment and review workflow', { skip: !pro
     assert.equal(reviewedView.data.submissions[0].finalScore, 9);
     assert.equal(reviewedView.data.assessments[0].questions[0].correctAnswer, 'A');
     token = adminToken;
+    // A test without essays is graded and published at once; wrong questions can be retried, and every attempt is kept.
+    const quiz = await request('assessments', 'POST', { title: 'Quiz', type: 'homework', classIds: [classroom.data.id], durationMinutes: 0,
+      dueDate: '2099-01-01T00:00:00Z', status: 'published', questions: [
+        { id: 'q-1', order: 1, text: 'one', type: 'fill_blank', correctAnswer: 'one', grammarTopic: 'T', explanation: 'e', points: 1 },
+        { id: 'q-2', order: 2, text: 'two', type: 'fill_blank', correctAnswer: 'two', grammarTopic: 'T', explanation: 'e', points: 1 }] });
+    token = studentLogin.data.accessToken;
+    const first = await request('submissions', 'POST', { assessmentId: quiz.data.id, answers: { 'q-1': 'one', 'q-2': 'nope' }, timeSpentSeconds: 20 });
+    assert.equal(first.status, 201);
+    assert.equal(first.data.status, 'published');
+    assert.equal(first.data.autoScore, 5);
+    assert.equal(first.data.finalScore, 5);
+    assert.equal((await request('bootstrap')).data.assessments.find((a: any) => a.id === quiz.data.id).questions[1].correctAnswer, 'two');
+    // The retry changes only the wrong answer; a right one cannot be broken.
+    const second = await request('submissions', 'POST', { assessmentId: quiz.data.id, answers: { 'q-1': 'wrong', 'q-2': 'two' }, timeSpentSeconds: 5, retry: true });
+    assert.equal(second.status, 201);
+    assert.equal(second.data.id, first.data.id);
+    assert.equal(second.data.autoScore, 10);
+    assert.deepEqual(second.data.answers, { 'q-1': 'one', 'q-2': 'two' });
+    assert.deepEqual(second.data.attempts.map((a: any) => [a.number, a.autoScore, a.questionIds]), [[1, 5, ['q-1', 'q-2']], [2, 10, ['q-2']]]);
+    assert.equal(second.data.timeSpentSeconds, 25);
+    assert.equal((await request('bootstrap')).data.students[0].averageScore, 9.5);
+    // An exam cannot be retried unless the teacher allows it.
+    assert.equal((await request('submissions', 'POST', { assessmentId: assessment.data.id, answers: { 'q-test': 'A' }, timeSpentSeconds: 1, retry: true })).status, 409);
+    token = adminToken;
+    assert.equal((await request('notifications')).data.items[0].link, `/grading/${encodeURIComponent(first.data.id)}`);
+    // Pictures and recordings for questions: uploaded by a teacher, served without sign-in, kept on the question.
+    const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+    assert.equal((await request('media', 'POST', { mime: 'image/jpeg', data: png })).status, 400);
+    const picture = await request('media', 'POST', { mime: 'image/png', data: png });
+    assert.equal(picture.status, 201);
+    assert.match(picture.data.url, /^\/api\/site\/assets\//);
+    const signQuestion = { id: 'q-sign', order: 1, text: 'What does the sign say?', type: 'multiple_choice', format: 'sign_notice', options: ['A. Stop', 'B. Go'], correctAnswer: 'A', grammarTopic: 'Signs', explanation: '', points: 1 };
+    assert.equal((await request('assessments', 'POST', { title: 'Bad media', type: 'homework', classIds: [classroom.data.id], durationMinutes: 0, dueDate: '2099-01-01T00:00:00Z',
+      questions: [{ ...signQuestion, imageUrl: 'javascript:alert(1)' }] })).status, 400);
+    const signs = await request('assessments', 'POST', { title: 'Signs', type: 'homework', classIds: [classroom.data.id], durationMinutes: 0, dueDate: '2099-01-01T00:00:00Z', status: 'published',
+      questions: [{ ...signQuestion, imageUrl: picture.data.url, audioUrl: 'https://example.com/listening.mp3' }] });
+    assert.equal(signs.status, 201);
+    token = studentLogin.data.accessToken;
+    const signsForStudent = (await request('bootstrap')).data.assessments.find((a: any) => a.id === signs.data.id).questions[0];
+    assert.equal(signsForStudent.imageUrl, picture.data.url);
+    assert.equal(signsForStudent.audioUrl, 'https://example.com/listening.mp3');
+    assert.equal((await request('media', 'POST', { mime: 'image/png', data: png })).status, 403);
+    token = adminToken;
     const result = await request('bootstrap');
-    assert.equal(result.data.students.find((s: any) => s.id === student.data.id).averageScore, 9);
+    // The reviewed exam (9) and the retried quiz (10).
+    assert.equal(result.data.students.find((s: any) => s.id === student.data.id).averageScore, 9.5);
     assert.equal(result.data.classes.find((c: any) => c.id === classroom.data.id).studentCount, 1);
     const ocr = await request('ocr-exam', 'POST', { rawText: 'Question 1: Choose.\nA. yes\nB. no\nAnswer: A' });
     assert.equal(ocr.status, 201);
@@ -233,13 +279,30 @@ test('Nest API persists the class, assessment and review workflow', { skip: !pro
     token = tokenB;
     assert.equal((await request(`classes/${classA.data.id}`, 'DELETE')).status, 404);
     token = tokenA;
-    assert.deepEqual((await request(`classes/${classA.data.id}`, 'DELETE')).data, { id: classA.data.id });
+    assert.deepEqual((await request(`classes/${classA.data.id}`, 'DELETE')).data, { id: classA.data.id, deletedStudents: 0 });
     token = adminToken;
     const afterClassDelete = (await request('bootstrap')).data;
     assert.equal(afterClassDelete.classes.some((c: any) => c.id === classA.data.id), false);
     const orphan = afterClassDelete.assessments.find((a: any) => a.id === original.data.id);
     assert.deepEqual(orphan.classIds, []);
     assert.equal(orphan.status, 'draft');
+    // With ?students=delete the class goes with its students, their accounts and submissions.
+    const classC = await request('classes', 'POST', { name: 'Class C', grade: '9', code: 'CLS-C', academicYear: '2026-2027', teacherIds: [] });
+    const examC = await request('assessments', 'POST', { title: 'For C', type: 'homework', classIds: [classC.data.id], durationMinutes: 0, dueDate: '2099-01-01T00:00:00Z', status: 'published', questions });
+    const pupilC = await request('students', 'POST', { name: 'Pupil C', code: 'PUP-C', email: '', classId: classC.data.id });
+    const accountC = await request('admin/users', 'POST', { name: 'Pupil C', email: 'pupilc@example.com', role: 'student', studentId: pupilC.data.id, password: 'Student@123456' });
+    token = (await request('auth/login', 'POST', { email: 'pupilc@example.com', password: 'Student@123456' })).data.accessToken;
+    const submissionC = await request('submissions', 'POST', { assessmentId: examC.data.id, studentId: pupilC.data.id, answers: { 'q-a': 'x' }, timeSpentSeconds: 5 });
+    assert.equal(submissionC.status, 201);
+    token = adminToken;
+    assert.equal((await request(`classes/${classC.data.id}`, 'DELETE')).status, 409);
+    assert.deepEqual((await request(`classes/${classC.data.id}?students=delete`, 'DELETE')).data, { id: classC.data.id, deletedStudents: 1 });
+    const afterCascade = (await request('bootstrap')).data;
+    assert.equal(afterCascade.classes.some((c: any) => c.id === classC.data.id), false);
+    assert.equal((await request(`students/${pupilC.data.id}`)).status, 404);
+    assert.equal(afterCascade.submissions.some((s: any) => s.id === submissionC.data.id), false);
+    assert.equal((await request('admin/users')).data.some((u: any) => u.id === accountC.data.id), false);
+    assert.equal(afterCascade.assessments.find((a: any) => a.id === examC.data.id).status, 'draft');
 
     token = adminToken;
     const users = await request('admin/users');
@@ -247,7 +310,8 @@ test('Nest API persists the class, assessment and review workflow', { skip: !pro
     assert.ok(users.data.length >= 9);
     const disabled = await request(`admin/users/${account.data.id}`, 'PATCH', { active: false });
     assert.equal(disabled.status, 200);
-    assert.equal((await request('auth/login', 'POST', { email: 'test@example.com', password: 'Student@123456' })).status, 401);
+    // A locked account is told so (403) rather than treated as a wrong password.
+    assert.equal((await request('auth/login', 'POST', { email: 'test@example.com', password: 'Student@123456' })).status, 403);
     token = studentLogin.data.accessToken;
     assert.equal((await request('bootstrap')).status, 401);
   } finally {
