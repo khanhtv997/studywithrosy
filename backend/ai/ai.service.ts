@@ -1,6 +1,7 @@
 import { BadRequestException, Inject, Injectable, Logger } from '@nestjs/common';
 import { GoogleGenAI, Type } from '@google/genai';
 import { EXERCISE_FORMATS } from '../../shared/exercise-formats';
+import type { ExerciseFormat } from '../../shared/types';
 import { validate } from '../common/validate';
 import { analysisSchema, feedbackSchema, ocrSchema } from './ai.dto';
 import { plainText } from './plain-text';
@@ -9,9 +10,19 @@ import { AiKeysService, classifyKeyError } from './ai-keys.service';
 
 const DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 
+/**
+ * Formats the model may assign when it reads a paper: the original catalogue. Formats added
+ * later (listening, signs, word bank, ...) are picked by the teacher in the editor; letting the
+ * model guess them made its detection worse.
+ */
+const AI_FORMATS = new Set<ExerciseFormat>(['pronunciation', 'stress', 'grammar_vocab', 'synonym', 'antonym', 'error_identification',
+  'communication', 'closest_meaning', 'sentence_combination', 'arrangement', 'cloze', 'reading_mc', 'reading_true_false',
+  'gap_fill', 'word_form', 'verb_form', 'sentence_transformation', 'sentence_building', 'writing']);
+const OCR_FORMATS = EXERCISE_FORMATS.filter(f => AI_FORMATS.has(f.value));
+
 /** The exercise catalogue as a prompt section, so the model and the app share one list. */
-const FORMAT_GUIDE = EXERCISE_FORMATS
-  .map(f => `- ${f.value} (${f.label}; answer type ${f.type}${f.usesPassage ? '; uses a passage' : ''}${f.usesAudio ? '; uses a recording' : ''}${f.usesImage ? '; about a picture' : ''}): ${f.instruction}`)
+const FORMAT_GUIDE = OCR_FORMATS
+  .map(f => `- ${f.value} (${f.label}; answer type ${f.type}${f.usesPassage ? '; uses a passage' : ''}): ${f.instruction}`)
   .join('\n');
 
 const OCR_PROMPT = (title: string, level: string, grade: string) => `You extract English tests used in Vietnamese lower (THCS) and upper (THPT) secondary schools into structured questions.
@@ -22,7 +33,7 @@ ${FORMAT_GUIDE}
 
 Rules:
 1. Extract EVERY numbered question in the original order. Do not skip, merge or invent questions.
-2. Pick the format from the section instruction (e.g. "Mark the letter A, B, C or D to indicate the word whose underlined part differs in pronunciation" = pronunciation, "...CLOSEST in meaning to the underlined word" = synonym, "...OPPOSITE in meaning" = antonym, "...needs correction" = error_identification, "Read the following passage..." = reading_mc or cloze, "True or False" = reading_true_false, "Give the correct form of the word" = word_form, "Rewrite the sentences" = sentence_transformation, "Write a paragraph" = writing, "Listen..." = listening_mc or listening_true_false, "What does the sign/notice say" = sign_notice, "Fill in each blank with a word in the box" = word_bank (put the word box at the top of readingPassage), "suitable preposition" = preposition, "phrases/sentences have been removed from the text" = sentence_insertion (every question of the section gets the same options A-D), "sentence that can end the text" = text_ending, "sentence that is made from the given cues" = sentence_building_mc, "Rearrange the words" = word_order, "answer the questions" after a passage with no options = reading_short_answer).
+2. Pick the format from the section instruction (e.g. "Mark the letter A, B, C or D to indicate the word whose underlined part differs in pronunciation" = pronunciation, "...CLOSEST in meaning to the underlined word" = synonym, "...OPPOSITE in meaning" = antonym, "...needs correction" = error_identification, "Read the following passage..." = reading_mc or cloze, "True or False" = reading_true_false, "Give the correct form of the word" = word_form, "Rewrite the sentences" = sentence_transformation, "Write a paragraph" = writing).
 3. Keep underlined text by wrapping it in <u>...</u>, both in the question and in the options. Use no other markup.
 4. For passage sections (cloze, reading_mc, reading_true_false), copy the FULL passage into readingPassage of every question of that section. For cloze, the question text is the blank number, e.g. "(1)".
 4b. Never put the question number in "text". When the paper prints no stem (typical for pronunciation and stress), use a short English stem such as "Choose the word whose underlined part is pronounced differently."
@@ -43,7 +54,7 @@ const OCR_SCHEMA = {
         type: Type.OBJECT,
         properties: {
           order: { type: Type.INTEGER },
-          format: { type: Type.STRING, enum: EXERCISE_FORMATS.map(f => f.value) },
+          format: { type: Type.STRING, enum: OCR_FORMATS.map(f => f.value) },
           text: { type: Type.STRING },
           options: { type: Type.ARRAY, items: { type: Type.STRING } },
           correctAnswer: { type: Type.STRING },
