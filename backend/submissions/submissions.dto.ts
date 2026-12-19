@@ -5,4 +5,8 @@ export const submitSchema = z.object({
   /** A retry of the questions got wrong: answers are merged into the earlier submission. */
   retry: z.boolean().optional(),
 });
-export const reviewSchema = z.object({ finalScore: z.number().min(0).max(10).finite(), teacherFeedback: z.string().default('') });
+export const reviewSchema = z.object({
+  finalScore: z.number().min(0).max(10).finite(), teacherFeedback: z.string().default(''),
+  /** Points awarded per question id where the teacher overrides the automatic check; checked against the test's questions. */
+  questionScores: z.record(z.string(), z.number().min(0).finite()).optional(),
+});

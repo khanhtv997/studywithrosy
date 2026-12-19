@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { attemptsOf, canRetry, mergeRetryAnswers, needsTeacherReview, wrongQuestionIds } from './assessmentLogic';
+import { attemptsOf, canRetry, gradeSubmission, mergeRetryAnswers, needsTeacherReview, wrongQuestionIds } from './assessmentLogic';
 import type { Question, Submission } from '../types/index';
 
 const question = (id: string, type: Question['type'], correctAnswer: string): Question =>
@@ -36,4 +36,20 @@ test('attemptsOf treats an older submission as a single attempt', () => {
   assert.deepEqual(attemptsOf(submission), [{ number: 1, submittedAt: '2026-01-01T00:00:00Z', answers: { q1: 'one' }, autoScore: 5, timeSpentSeconds: 30, questionIds: ['q1'] }]);
   const second = { number: 2, submittedAt: '2026-01-02T00:00:00Z', answers: { q1: 'one' }, autoScore: 5, timeSpentSeconds: 10, questionIds: [] };
   assert.deepEqual(attemptsOf({ ...submission, attempts: [second] }), [second]);
+});
+
+test("the teacher's per-question points override the automatic check", () => {
+  const answers = { q1: 'one', q2: 'nope', q3: 'essay text' };
+  // Without the teacher: q1 right, q2 wrong, essay 0 → 1 of 3 points.
+  assert.equal(gradeSubmission(questions, answers).autoScore, 3.3);
+  // Teacher: q2 was a typo and counts, essay gets half a point, q1 is wrong after all.
+  const scores = { q2: 1, q3: 0.5, q1: 0 };
+  const graded = gradeSubmission(questions, answers, scores);
+  assert.equal(graded.autoScore, 5);
+  assert.deepEqual(graded.details, { q1: false, q2: true, q3: false });
+  assert.deepEqual(wrongQuestionIds(questions, answers, scores), ['q1']);
+  // A retry keeps the answer the teacher accepted and may change the one marked wrong.
+  assert.deepEqual(mergeRetryAnswers(questions, answers, { q1: 'uno', q2: 'two' }, scores), { q1: 'uno', q2: 'nope', q3: 'essay text' });
+  // Points above the question's worth are capped.
+  assert.equal(gradeSubmission(questions, answers, { q1: 7 }).autoScore, 3.3);
 });

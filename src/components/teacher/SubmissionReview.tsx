@@ -5,7 +5,9 @@ import { ArrowLeft, Award, BookOpen, CalendarClock, ClipboardCheck, RotateCcw, S
 import { useApp } from '../../context/AppContext';
 import { eduApi } from '../../api/client';
 import type { Assessment, Submission } from '../../types';
-import { attemptsOf, isAnswerCorrect } from '../../utils/assessmentLogic';
+import { attemptsOf, gradeSubmission, isAnswerCorrect, isManuallyGraded, type QuestionScores } from '../../utils/assessmentLogic';
+import type { Question } from '../../types';
+import { Calculator, Check, X } from 'lucide-react';
 import { AnswerHistory } from '../ui/AnswerHistory';
 import { AttemptHistory } from '../ui/AttemptHistory';
 import { QuestionReview } from '../ui/QuestionReview';
@@ -72,6 +74,15 @@ function ReviewForm({ submission, onDone }: { submission: Submission; onDone: ()
   const firstScore = attempts[0].autoScore;
 
   const [scoreInput, setScoreInput] = useState(String(submission.finalScore ?? submission.autoScore));
+  // The teacher's per-question decisions; the total is recomputed from them.
+  const [scores, setScores] = useState<QuestionScores>(submission.questionScores ?? {});
+  const recomputed = assessment ? gradeSubmission(assessment.questions, submission.answers, scores).autoScore : null;
+  const setQuestionScore = (question: Question, points: number | undefined) => {
+    const next = { ...scores };
+    if (points === undefined) delete next[question.id]; else next[question.id] = points;
+    setScores(next);
+    if (assessment) setScoreInput(String(gradeSubmission(assessment.questions, submission.answers, next).autoScore));
+  };
   const [feedbackInput, setFeedbackInput] = useState(submission.teacherFeedback || '');
   const [isGeneratingAiFeedback, setIsGeneratingAiFeedback] = useState(false);
   const [publishing, setPublishing] = useState(false);
@@ -100,7 +111,7 @@ function ReviewForm({ submission, onDone }: { submission: Submission; onDone: ()
     setPublishing(true);
     setError(null);
     try {
-      await reviewSubmission(submission.id, parsedScore, feedbackInput.trim() || 'Thầy/Cô đã duyệt bài làm của em.');
+      await reviewSubmission(submission.id, parsedScore, feedbackInput.trim() || 'Thầy/Cô đã duyệt bài làm của em.', scores);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : t('Không lưu được kết quả.'));
       setPublishing(false);
@@ -147,7 +158,8 @@ function ReviewForm({ submission, onDone }: { submission: Submission; onDone: ()
           {assessment && attempts.length > 1 && <AttemptHistory attempts={attempts} questions={assessment.questions} />}
           {assessment
             ? assessment.questions.map((q, idx) => <div key={q.id}>
-                <QuestionReview question={q} index={idx} answer={submission.answers[q.id]} pickLabel={t('Học sinh chọn')} />
+                <QuestionReview question={q} index={idx} answer={submission.answers[q.id]} pickLabel={t('Học sinh chọn')} awarded={scores[q.id]} />
+                <GradeControls question={q} answer={submission.answers[q.id]} awarded={scores[q.id]} disabled={publishing} onChange={points => setQuestionScore(q, points)} />
                 <AnswerHistory question={q} attempts={attempts} />
               </div>)
             : <p className="text-sm text-slate-700">{t('Không tìm thấy đề của bài nộp này.')}</p>}
@@ -171,6 +183,10 @@ function ReviewForm({ submission, onDone }: { submission: Submission; onDone: ()
               <span className="mb-1 block text-xs font-bold text-slate-700">{t('Điểm tự động')}</span>
               <span className="text-lg font-bold text-slate-600">{submission.autoScore} / 10</span>
             </div>
+            {recomputed !== null && Object.keys(scores).length > 0 && <div>
+              <span className="mb-1 block text-xs font-bold text-slate-700">{t('Tính lại theo từng câu')}</span>
+              <span className="text-lg font-bold text-indigo-700">{recomputed} / 10</span>
+            </div>}
             <div className="hidden h-10 w-px bg-indigo-200 sm:block" />
             <label className="block text-xs font-bold text-indigo-950">{t('Điểm chính thức (thang 10)')}
               <span className="mt-1 flex items-center gap-2">
@@ -195,7 +211,10 @@ function ReviewForm({ submission, onDone }: { submission: Submission; onDone: ()
               placeholder={t('Viết nhận xét về điểm mạnh và điều học sinh cần cải thiện...')}
               className="w-full rounded-xl border border-slate-300 bg-white p-3 text-sm leading-relaxed focus:outline-hidden focus:ring-2 focus:ring-indigo-500" />
           </div>
-          <p className="text-xs text-slate-600">{t('Học sinh thấy điểm và nhận xét sau khi thầy cô công bố.')}</p>
+          {recomputed !== null && parsedScore !== null && parsedScore !== recomputed && Object.keys(scores).length > 0 && <button type="button" onClick={() => setScoreInput(String(recomputed))} className="btn btn-secondary btn-sm">
+            <Calculator size={14} aria-hidden="true" />{t('Dùng điểm tính lại: {score}', { score: recomputed })}
+          </button>}
+          <p className="text-xs text-slate-600">{t('Sửa kết quả từng câu ở cột bên trái: điểm chính thức được tính lại theo đó. Học sinh thấy điểm và nhận xét sau khi thầy cô công bố.')}</p>
           <div className="flex flex-wrap items-center justify-end gap-3 border-t border-slate-200 pt-4">
             <Button variant="ghost" disabled={publishing} onClick={onDone}>{t('Quay lại danh sách')}</Button>
             <button type="button" disabled={publishing || parsedScore === null} onClick={handlePublish}
@@ -206,5 +225,37 @@ function ReviewForm({ submission, onDone }: { submission: Submission; onDone: ()
         </div>
       </aside>
     </div>
+  </div>;
+}
+
+/**
+ * The teacher's say on one question: mark an automatically checked answer right or wrong when the
+ * check got it wrong (typos, an unlisted but valid answer), or give an essay its points.
+ */
+function GradeControls({ question, answer, awarded, disabled, onChange }: {
+  question: Question; answer: string | undefined; awarded: number | undefined; disabled: boolean; onChange: (points: number | undefined) => void;
+}) {
+  const { t } = useI18n();
+  const points = question.points || 1;
+  if (isManuallyGraded(question)) {
+    return <div className="mt-2 flex flex-wrap items-center gap-2 rounded-xl border border-indigo-100 bg-indigo-50/40 px-3 py-2 text-xs">
+      <span className="font-bold text-indigo-950">{t('Điểm câu này')}</span>
+      <input type="number" inputMode="decimal" min={0} max={points} step={0.25} disabled={disabled} value={awarded ?? ''} placeholder="0"
+        onChange={e => { const v = e.target.value.trim(); onChange(v === '' ? undefined : Math.min(points, Math.max(0, Number(v.replace(',', '.')) || 0))); }}
+        className="w-20 rounded-lg border border-indigo-300 bg-white px-2 py-1 text-center font-bold text-indigo-900 focus:outline-hidden focus:ring-2 focus:ring-indigo-500" />
+      <span className="text-slate-600">/ {points}</span>
+      {awarded === undefined && <span className="text-slate-500">{t('Chưa chấm: câu này đang tính 0 điểm.')}</span>}
+    </div>;
+  }
+  const machine = isAnswerCorrect(question, answer);
+  const current = awarded === undefined ? machine : awarded >= points;
+  const choose = (right: boolean) => onChange(right === machine ? undefined : right ? points : 0);
+  return <div className="mt-2 flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-xs">
+    <span className="font-bold text-slate-700">{t('Kết quả câu này')}</span>
+    <div className="segmented" role="group" aria-label={t('Kết quả câu {n}', { n: question.order })}>
+      <button type="button" disabled={disabled} aria-pressed={current} className={current ? 'is-active' : ''} onClick={() => choose(true)}><Check size={13} aria-hidden="true" />{t('Đúng')}</button>
+      <button type="button" disabled={disabled} aria-pressed={!current} className={!current ? 'is-active' : ''} onClick={() => choose(false)}><X size={13} aria-hidden="true" />{t('Sai')}</button>
+    </div>
+    <span className="text-slate-500">{awarded === undefined ? t('Theo máy chấm') : t('Thầy cô đã sửa (máy chấm {verdict})', { verdict: machine ? t('đúng') : t('sai') })}</span>
   </div>;
 }

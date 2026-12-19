@@ -16,6 +16,16 @@ test('normalizeAnswer removes punctuation and trims whitespace', () => {
   assert.equal(normalizeAnswer(''), '');
 });
 
+test('normalizeAnswer ignores curly quotes, backticks and dashes, and writes out contractions', () => {
+  // The key comes from Word with curly quotes; the student types straight ones or backticks.
+  assert.equal(normalizeAnswer('You should say “Thank you” to a person who has helped you.'), normalizeAnswer('You should say ``Thank you" to a person who has helped you'));
+  assert.equal(normalizeAnswer('You mustn’t cheat.'), 'you must not cheat');
+  assert.equal(normalizeAnswer("You mustn't cheat"), normalizeAnswer('You must not cheat.'));
+  assert.equal(normalizeAnswer("I'm sure we'll win – they're late"), 'i am sure we will win they are late');
+  assert.equal(normalizeAnswer("She can't swim"), 'she cannot swim');
+  assert.equal(normalizeAnswer('Đúng rồi!'), 'đúng rồi');
+});
+
 test('isAnswerCorrect checks multiple choice letters and full strings correctly', () => {
   const mcQuestion: Question = {
     id: 'q1',

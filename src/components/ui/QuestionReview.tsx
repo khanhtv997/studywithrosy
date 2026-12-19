@@ -1,4 +1,4 @@
-import { Check, HelpCircle, PenLine, X } from 'lucide-react';
+import { Check, HelpCircle, PenLine, UserCheck, X } from 'lucide-react';
 import { formatInfo } from '../../../shared/exercise-formats';
 import { isChoiceQuestion, type Question } from '../../types';
 import { isAnswerCorrect, isManuallyGraded, normalizeTrueFalse } from '../../utils/assessmentLogic';
@@ -12,31 +12,47 @@ interface QuestionReviewProps {
   answer: string | undefined;
   /** Wording for the student's own pick: "Em chọn" for students, "Học sinh chọn" for teachers. */
   pickLabel?: string;
+  /** Points the teacher awarded, when they overrode the automatic check (or graded an essay). */
+  awarded?: number;
 }
 
 const optionLetter = (index: number) => String.fromCharCode(65 + index);
 const TRUE_FALSE = { T: 'Đúng (True)', F: 'Sai (False)' } as const;
 
 /** One answered question with the key and explanation; shared by grading and result screens. */
-export function QuestionReview({ question, index, answer, pickLabel }: QuestionReviewProps) {
+export function QuestionReview({ question, index, answer, pickLabel, awarded }: QuestionReviewProps) {
   const { t } = useI18n();
   const pickText = pickLabel ?? t('Em chọn');
   const trueFalseLabel = (value: string | undefined) => { const v = normalizeTrueFalse(value); return v ? t(TRUE_FALSE[v]) : t('(Bỏ trống)'); };
-  const manual = isManuallyGraded(question);
-  const correct = isAnswerCorrect(question, answer);
+  const manualType = isManuallyGraded(question);
+  const points = question.points || 1;
+  const byTeacher = awarded !== undefined;
+  // An essay with no teacher score is "to be graded"; anything the teacher scored shows their verdict.
+  const manual = manualType && !byTeacher;
+  const correct = byTeacher ? awarded >= points : isAnswerCorrect(question, answer);
+  const partial = byTeacher && awarded > 0 && awarded < points;
+  const machineCorrect = !manualType && isAnswerCorrect(question, answer);
   const format = formatInfo(question.format);
-  const tone = manual ? 'border-indigo-200 bg-indigo-50/20' : correct ? 'border-emerald-200 bg-emerald-50/20' : 'border-rose-200 bg-rose-50/20';
+  const tone = manual ? 'border-indigo-200 bg-indigo-50/20' : correct ? 'border-emerald-200 bg-emerald-50/20' : partial ? 'border-amber-200 bg-amber-50/20' : 'border-rose-200 bg-rose-50/20';
+  const verdict = manual ? t('Giáo viên chấm ({points} điểm)', { points })
+    : byTeacher ? t('Giáo viên chấm: {awarded} / {points} điểm', { awarded, points })
+    : correct ? t('Đúng ({points} điểm)', { points }) : t('Chưa đúng (0 điểm)');
 
   return <div className={`rounded-2xl border p-4 ${tone}`}>
     <div className="mb-2 flex items-start justify-between gap-4">
       <div className="flex flex-wrap items-center gap-2">
-        <span className={`flex h-6 w-6 items-center justify-center rounded-lg text-xs font-bold text-white ${manual ? 'bg-indigo-500' : correct ? 'bg-emerald-600' : 'bg-rose-500'}`}>{index + 1}</span>
+        <span className={`flex h-6 w-6 items-center justify-center rounded-lg text-xs font-bold text-white ${manual ? 'bg-indigo-500' : correct ? 'bg-emerald-600' : partial ? 'bg-amber-500' : 'bg-rose-500'}`}>{index + 1}</span>
         {format && <span className="badge badge-info">{t(format.label)}</span>}
         <span className="text-xs font-bold text-slate-800">{question.grammarTopic || t('Ngữ pháp')}</span>
       </div>
-      <span className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold ${manual ? 'bg-indigo-100 text-indigo-800' : correct ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}`}>
-        {manual ? <PenLine className="h-3.5 w-3.5" aria-hidden="true" /> : correct ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : <X className="h-3.5 w-3.5" aria-hidden="true" />}
-        {manual ? t('Giáo viên chấm ({points} điểm)', { points: question.points }) : correct ? t('Đúng ({points} điểm)', { points: question.points }) : t('Chưa đúng (0 điểm)')}
+      <span className="flex shrink-0 flex-wrap items-center justify-end gap-1">
+        {byTeacher && !manualType && correct !== machineCorrect && <span className="inline-flex items-center gap-1 rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-bold text-slate-700" title={t('Máy chấm {verdict}; giáo viên đã sửa.', { verdict: machineCorrect ? t('đúng') : t('sai') })}>
+          <UserCheck className="h-3 w-3" aria-hidden="true" />{t('GV sửa')}
+        </span>}
+        <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold ${manual ? 'bg-indigo-100 text-indigo-800' : correct ? 'bg-emerald-100 text-emerald-800' : partial ? 'bg-amber-100 text-amber-800' : 'bg-rose-100 text-rose-800'}`}>
+          {manual ? <PenLine className="h-3.5 w-3.5" aria-hidden="true" /> : correct ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : <X className="h-3.5 w-3.5" aria-hidden="true" />}
+          {verdict}
+        </span>
       </span>
     </div>
 
@@ -64,7 +80,7 @@ export function QuestionReview({ question, index, answer, pickLabel }: QuestionR
           </div>;
         })}
       </div>
-    ) : manual ? (
+    ) : manualType ? (
       <div className="mb-3 space-y-2 text-xs">
         <div className="rounded-xl border border-indigo-200 bg-white p-3">
           <div className="mb-1 text-[11px] font-bold text-slate-600">{t('Bài làm')}</div>

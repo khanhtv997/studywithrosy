@@ -166,6 +166,8 @@ export interface Submission {
   timeSpentSeconds: number;
   /** Every attempt, oldest first, the latest last. Submissions made before retries were recorded have none. */
   attempts?: SubmissionAttempt[];
+  /** Points the teacher awarded per question, overriding the automatic check (essays, or a check the teacher disagrees with). */
+  questionScores?: Record<string, number>;
 }
 
 export interface ItemAnalysis {

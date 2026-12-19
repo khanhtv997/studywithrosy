@@ -14,7 +14,7 @@ export interface BootstrapData {
 }
 
 /** A submission as the student sees it while it waits for review: no scores, including those of earlier attempts. */
-export const hideScore = (item: Submission): Submission => ({ ...item, autoScore: 0, finalScore: null,
+export const hideScore = (item: Submission): Submission => ({ ...item, autoScore: 0, finalScore: null, questionScores: undefined,
   attempts: item.attempts?.map(attempt => ({ ...attempt, autoScore: 0 })) });
 
 const EMPTY: BootstrapData = { classes: [], students: [], assessments: [], submissions: [] };

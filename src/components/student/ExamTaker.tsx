@@ -236,8 +236,8 @@ export const ExamTaker: React.FC<ExamTakerProps> = ({ assessment, onExit, onComp
   if (isSubmittedSuccess && saved?.status === 'published') {
     // Graded at once: the score, how many were right, and the way to the explanations or another try.
     const score = saved.finalScore ?? saved.autoScore;
-    const graded = gradeSubmission(assessment.questions, saved.answers);
-    const stillWrong = wrongQuestionIds(assessment.questions, saved.answers);
+    const graded = gradeSubmission(assessment.questions, saved.answers, saved.questionScores);
+    const stillWrong = wrongQuestionIds(assessment.questions, saved.answers, saved.questionScores);
     const retryAllowed = canRetry(assessment) && stillWrong.length > 0 && !!onRetry;
     return (
       <div className="max-w-2xl mx-auto my-12 p-8 bg-white rounded-3xl border border-slate-200 shadow-xl text-center space-y-6 animate-in zoom-in-95 duration-200">

@@ -133,13 +133,18 @@ test('Nest API persists the class, assessment and review workflow', { skip: !pro
     assert.deepEqual((await request('bootstrap')).data.assessments.find((a: any) => a.id === spare.data.id).classIds, [otherClass.data.id]);
     // Publishing needs at least one class.
     assert.equal((await request(`assessments/${spare.data.id}`, 'PATCH', { classIds: [], status: 'published' })).status, 400);
-    const review = await request(`submissions/${submission.data.id}/review`, 'PATCH', { finalScore: 9, teacherFeedback: 'Good' });
+    // Per-question points must belong to the test and fit the question.
+    assert.equal((await request(`submissions/${submission.data.id}/review`, 'PATCH', { finalScore: 9, questionScores: { 'q-essay': 5 } })).status, 400);
+    assert.equal((await request(`submissions/${submission.data.id}/review`, 'PATCH', { finalScore: 9, questionScores: { 'q-nope': 1 } })).status, 400);
+    const review = await request(`submissions/${submission.data.id}/review`, 'PATCH', { finalScore: 9, teacherFeedback: 'Good', questionScores: { 'q-essay': 0.5, 'q-test': 0 } });
     assert.equal(review.status, 200);
     assert.equal(review.data.finalScore, 9);
+    assert.deepEqual(review.data.questionScores, { 'q-essay': 0.5, 'q-test': 0 });
     token = studentLogin.data.accessToken;
     assert.equal((await request('notifications')).data.items[0].type, 'submission_reviewed');
     const reviewedView = await request('bootstrap');
     assert.equal(reviewedView.data.submissions[0].finalScore, 9);
+    assert.deepEqual(reviewedView.data.submissions[0].questionScores, { 'q-essay': 0.5, 'q-test': 0 });
     assert.equal(reviewedView.data.assessments[0].questions[0].correctAnswer, 'A');
     token = adminToken;
     // A test without essays is graded and published at once; wrong questions can be retried, and every attempt is kept.

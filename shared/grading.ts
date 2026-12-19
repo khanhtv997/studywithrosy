@@ -1,15 +1,24 @@
 import type { Assessment, Question, Submission, SubmissionAttempt } from './types';
 
+/** Contractions written out, so "don't" and "do not" compare equal; 's and 'd stay, as they are ambiguous. */
+const CONTRACTIONS: [RegExp, string][] = [
+  [/\bcan't\b/g, 'cannot'], [/\bwon't\b/g, 'will not'], [/n't\b/g, ' not'],
+  [/\b(\w+)'re\b/g, '$1 are'], [/\b(\w+)'ll\b/g, '$1 will'], [/\b(\w+)'ve\b/g, '$1 have'], [/\bi'm\b/g, 'i am'],
+];
+
 /**
- * Normalizes answer text for loose comparison in fill_in_blank or sentence transformations
+ * Normalizes answer text for loose comparison in fill_in_blank or sentence transformations: case,
+ * spacing and every punctuation mark are ignored, including the curly quotes and apostrophes that
+ * Word inserts (students type straight ones), and contractions are written out.
  */
 export function normalizeAnswer(ans?: string): string {
   if (!ans) return '';
-  return ans
-    .trim()
-    .toLowerCase()
-    .replace(/[.,/#!$%^&*;:{}=\-_`~()?"']/g, '')
-    .replace(/\s+/g, ' ');
+  let text = ans.trim().toLowerCase().replace(/[\u2018\u2019\u201A\u201B`\u00B4]/g, "'");
+  for (const [pattern, replacement] of CONTRACTIONS) text = text.replace(pattern, replacement);
+  return text
+    .replace(/[^\p{L}\p{N}\s]/gu, '')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 /**
@@ -69,9 +78,26 @@ export function isAnswerCorrect(question: Question, studentAnswer?: string): boo
  * Essay points count in the maximum but earn nothing here, so the score is a lower bound
  * until the teacher sets the final score.
  */
+/** Points the teacher awarded per question id, overriding the automatic check. */
+export type QuestionScores = Record<string, number>;
+
+const maxPoints = (q: Question) => q.points && q.points > 0 ? q.points : 1;
+
+/** Points a question earns: what the teacher awarded if they did, otherwise full marks when the automatic check passes. */
+export function pointsEarned(question: Question, answer: string | undefined, scores?: QuestionScores): number {
+  const awarded = scores?.[question.id];
+  if (awarded !== undefined) return Math.min(Math.max(awarded, 0), maxPoints(question));
+  return isAnswerCorrect(question, answer) ? maxPoints(question) : 0;
+}
+
+/** Whether a question counts as right: full marks, by the teacher's decision or the automatic check. */
+export const isQuestionRight = (question: Question, answer: string | undefined, scores?: QuestionScores) =>
+  pointsEarned(question, answer, scores) >= maxPoints(question);
+
 export function gradeSubmission(
   questions: Question[],
-  answers: Record<string, string>
+  answers: Record<string, string>,
+  scores?: QuestionScores,
 ): {
   autoScore: number;
   details: Record<string, boolean>;
@@ -88,15 +114,13 @@ export function gradeSubmission(
   let correctTotal = 0;
 
   for (const q of questions) {
-    const maxPts = q.points && q.points > 0 ? q.points : 1;
+    const maxPts = maxPoints(q);
     totalMaxPoints += maxPts;
-
-    const isCorrect = isAnswerCorrect(q, answers[q.id]);
+    const earned = pointsEarned(q, answers[q.id], scores);
+    totalEarnedPoints += earned;
+    const isCorrect = earned >= maxPts;
     details[q.id] = isCorrect;
-    if (isCorrect) {
-      totalEarnedPoints += maxPts;
-      correctTotal += 1;
-    }
+    if (isCorrect) correctTotal += 1;
   }
 
   const rawRatio = totalMaxPoints > 0 ? totalEarnedPoints / totalMaxPoints : 0;
@@ -124,21 +148,24 @@ export function attemptsOf(submission: Submission): SubmissionAttempt[] {
     timeSpentSeconds: submission.timeSpentSeconds, questionIds: Object.keys(submission.answers) }];
 }
 
-/** Ids of the automatically graded questions answered wrongly or left blank: what a retry asks again. */
-export function wrongQuestionIds(questions: Question[], answers: Record<string, string>): string[] {
-  return questions.filter(q => !isManuallyGraded(q) && !isAnswerCorrect(q, answers[q.id])).map(q => q.id);
+/**
+ * Ids of the automatically graded questions not yet right (wrong, blank, or marked wrong by the
+ * teacher): what a retry asks again.
+ */
+export function wrongQuestionIds(questions: Question[], answers: Record<string, string>, scores?: QuestionScores): string[] {
+  return questions.filter(q => !isManuallyGraded(q) && !isQuestionRight(q, answers[q.id], scores)).map(q => q.id);
 }
 
 /**
  * Answers after a retry: a question already right keeps its answer, a wrong or blank one takes the new
  * answer when one was given, and an essay takes a new answer only when one was written.
  */
-export function mergeRetryAnswers(questions: Question[], previous: Record<string, string>, retry: Record<string, string>): Record<string, string> {
+export function mergeRetryAnswers(questions: Question[], previous: Record<string, string>, retry: Record<string, string>, scores?: QuestionScores): Record<string, string> {
   const merged: Record<string, string> = { ...previous };
   for (const q of questions) {
     const fresh = retry[q.id]?.trim();
     if (!fresh) continue;
-    if (isManuallyGraded(q) || !isAnswerCorrect(q, previous[q.id])) merged[q.id] = retry[q.id];
+    if (isManuallyGraded(q) || !isQuestionRight(q, previous[q.id], scores)) merged[q.id] = retry[q.id];
   }
   return merged;
 }

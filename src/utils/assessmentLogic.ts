@@ -1,5 +1,6 @@
 import type { Assessment, Student, Submission } from '../types/index';
-export { normalizeAnswer, normalizeTrueFalse, isAnswerCorrect, isManuallyGraded, gradeSubmission, canRetry, needsTeacherReview, attemptsOf, wrongQuestionIds, mergeRetryAnswers } from '../../shared/grading';
+export { normalizeAnswer, normalizeTrueFalse, isAnswerCorrect, isManuallyGraded, gradeSubmission, canRetry, needsTeacherReview, attemptsOf, wrongQuestionIds, mergeRetryAnswers, pointsEarned, isQuestionRight } from '../../shared/grading';
+export type { QuestionScores } from '../../shared/grading';
 export { computeItemAnalysis, computeKnowledgeGaps } from '../../shared/analytics';
 
 /**

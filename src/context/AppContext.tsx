@@ -30,7 +30,8 @@ interface AppContextType {
   deleteAssessment: (id: string) => Promise<void>;
   /** Returns the saved submission; a published one carries the score. `retry` merges the answers into the earlier submission. */
   submitAssessment: (assessmentId: string, answers: Record<string, string>, timeSpentSeconds: number, retry?: boolean) => Promise<Submission>;
-  reviewSubmission: (submissionId: string, finalScore: number, teacherFeedback: string) => Promise<void>;
+  /** `questionScores`: points the teacher awards per question where they override the automatic check. */
+  reviewSubmission: (submissionId: string, finalScore: number, teacherFeedback: string, questionScores?: Record<string, number>) => Promise<void>;
   activeStudent: Student | undefined; activeClass: ClassRoom | undefined; pendingReviewsCount: number;
 }
 
@@ -150,7 +151,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     updateAssessment: async (id, data) => { await run(() => eduApi.updateAssessment(id, data)); },
     deleteAssessment: async id => { await run(() => eduApi.deleteAssessment(id)); },
     submitAssessment: (assessmentId, answers, timeSpentSeconds, retry) => run(() => eduApi.submit(assessmentId, answers, timeSpentSeconds, retry)),
-    reviewSubmission: async (id, finalScore, teacherFeedback) => { await run(() => eduApi.review(id, finalScore, teacherFeedback)); },
+    reviewSubmission: async (id, finalScore, teacherFeedback, questionScores) => { await run(() => eduApi.review(id, finalScore, teacherFeedback, questionScores)); },
     activeStudent: students.find(s => s.id === currentStudentId),
     activeClass: classes.find(c => c.id === selectedClassId) || classes[0],
     pendingReviewsCount: submissions.filter(s => s.status === 'pending_review').length,

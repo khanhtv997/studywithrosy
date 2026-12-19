@@ -5,6 +5,7 @@ import type { AppUser, Submission, SubmissionAttempt, SubmissionPage } from '../
 import { likePattern, optionalFilter, pageFields, SqlFilter, toNumber } from '../common/paging';
 import { visibleAssessmentSql } from '../assessments/visibility';
 import { attemptsOf, canRetry, gradeSubmission, mergeRetryAnswers, needsTeacherReview } from '../../shared/grading';
+import type { QuestionScores } from '../../shared/grading';
 import { AssessmentsService } from '../assessments/assessments.service';
 import { ClassesService } from '../classes/classes.service';
 import { validate } from '../common/validate';
@@ -102,8 +103,11 @@ export class SubmissionsService {
     if (previous && !canRetry(assessment)) throw new ConflictException('Already submitted');
     if (previous && previous.status !== 'published') throw new ConflictException('Submission is waiting for review');
 
-    const answers = previous ? mergeRetryAnswers(assessment.questions, previous.answers, data.answers) : data.answers;
-    const autoScore = gradeSubmission(assessment.questions, answers).autoScore;
+    const answers = previous ? mergeRetryAnswers(assessment.questions, previous.answers, data.answers, previous.questionScores) : data.answers;
+    // The teacher's per-question decisions stay, except for questions answered again in this attempt.
+    const questionScores: QuestionScores = {};
+    for (const [id, points] of Object.entries(previous?.questionScores ?? {})) if (answers[id] === previous?.answers[id]) questionScores[id] = points;
+    const autoScore = gradeSubmission(assessment.questions, answers, questionScores).autoScore;
     const pending = needsTeacherReview(assessment.questions);
     const submittedAt = new Date().toISOString();
     const earlier = previous ? attemptsOf(previous) : [];
@@ -118,6 +122,7 @@ export class SubmissionsService {
       // A retry of a graded essay test needs grading again; the earlier feedback stays visible meanwhile.
       finalScore: pending ? null : autoScore, isReviewed: false, teacherFeedback: pending ? previous?.teacherFeedback ?? '' : '',
       status: pending ? 'pending_review' : 'published', attempts: [...earlier, attempt],
+      questionScores: Object.keys(questionScores).length ? questionScores : undefined,
     };
     await this.db.transaction(async () => {
       if (previous) await repo.update(item); else await repo.insert(item);
@@ -137,8 +142,17 @@ export class SubmissionsService {
   }
   async review(id: string, body: unknown, user: AppUser) {
     const old = await this.findOneFor(user, id);
-    const data = validate(reviewSchema, body);
-    const item: Submission = { ...old, ...data, isReviewed: true, status: 'published' };
+    const { questionScores, ...data } = validate(reviewSchema, body);
+    if (questionScores) {
+      const assessment = await this.assessments.findOne(old.assessmentId);
+      for (const [id, points] of Object.entries(questionScores)) {
+        const question = assessment.questions.find(q => q.id === id);
+        if (!question) throw new BadRequestException(`Question ${id} is not in this test`);
+        if (points > (question.points || 1)) throw new BadRequestException(`Question ${id} is worth at most ${question.points || 1} points`);
+      }
+    }
+    const item: Submission = { ...old, ...data, isReviewed: true, status: 'published',
+      questionScores: questionScores && Object.keys(questionScores).length ? questionScores : undefined };
     await this.db.transaction(async () => {
       await this.db.repository<Submission>('submissions').update(item);
       await this.students.refreshStatistics(old.studentId);

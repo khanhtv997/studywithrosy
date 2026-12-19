@@ -18,7 +18,7 @@ export function TakeAssessmentPage() {
   const own = submissions.find(s => s.assessmentId === assessmentId && s.studentId === currentStudentId);
   const open = assessment && assessment.status === 'published' && new Date(assessment.dueDate).getTime() >= Date.now();
   const back = () => navigate('/student');
-  const retry = assessment && own ? { attempt: attemptsOf(own).length + 1, questionIds: wrongQuestionIds(assessment.questions, own.answers) } : undefined;
+  const retry = assessment && own ? { attempt: attemptsOf(own).length + 1, questionIds: wrongQuestionIds(assessment.questions, own.answers, own.questionScores) } : undefined;
 
   // The API enforces the same rules; this only explains them instead of failing on submit.
   const problem = !assessment ? (loading ? t('Đang tải bài...') : t('Không tìm thấy bài này.'))

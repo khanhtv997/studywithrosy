@@ -29,9 +29,9 @@ export function StudentResult({ submissionId }: { submissionId: string }) {
   const pending = submission.status !== 'published';
   const attempts = attemptsOf(submission);
   const score = submission.finalScore ?? submission.autoScore;
-  const graded = gradeSubmission(assessment.questions, submission.answers);
+  const graded = gradeSubmission(assessment.questions, submission.answers, submission.questionScores);
   const essays = assessment.questions.filter(q => q.type === 'essay').length;
-  const wrong = pending ? [] : wrongQuestionIds(assessment.questions, submission.answers);
+  const wrong = pending ? [] : wrongQuestionIds(assessment.questions, submission.answers, submission.questionScores);
   const retryAllowed = canRetry(assessment) && isOpen(assessment.status, assessment.dueDate) && wrong.length > 0;
   const retryLink = `/student/assessments/${encodeURIComponent(assessment.id)}`;
 
@@ -77,7 +77,7 @@ export function StudentResult({ submissionId }: { submissionId: string }) {
       </div>
       <div className="space-y-4 p-5">
         {assessment.questions.map((question, index) => <div key={question.id}>
-          <QuestionReview question={question} index={index} answer={submission.answers[question.id]} />
+          <QuestionReview question={question} index={index} answer={submission.answers[question.id]} awarded={submission.questionScores?.[question.id]} />
           <AnswerHistory question={question} attempts={attempts} />
         </div>)}
       </div>

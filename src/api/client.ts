@@ -197,8 +197,8 @@ export const eduApi = {
     apiRequest<Submission>('submissions', 'POST', { assessmentId, answers, timeSpentSeconds, retry }),
   /** A picture or recording for a question (teachers); served from the returned url without sign-in. */
   uploadMedia: (mime: string, data: string) => apiRequest<UploadedAsset>('media', 'POST', { mime, data }),
-  review: (id: string, finalScore: number, teacherFeedback: string) =>
-    apiRequest<Submission>(`submissions/${id}/review`, 'PATCH', { finalScore, teacherFeedback }),
+  review: (id: string, finalScore: number, teacherFeedback: string, questionScores?: Record<string, number>) =>
+    apiRequest<Submission>(`submissions/${id}/review`, 'PATCH', { finalScore, teacherFeedback, questionScores }),
 
   aiKeys: () => apiRequest<{ keys: AiApiKey[]; models: string[] }>('admin/ai-keys'),
   createAiKey: (label: string, key: string) => apiRequest<AiApiKey>('admin/ai-keys', 'POST', { label, key }),

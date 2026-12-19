@@ -151,7 +151,7 @@ export const StudentDashboard: React.FC = () => {
               const assessment = assessmentById.get(sub.assessmentId);
               if (!assessment) return null;
               const score = sub.finalScore ?? 0;
-              const wrong = wrongQuestionIds(assessment.questions, sub.answers).length;
+              const wrong = wrongQuestionIds(assessment.questions, sub.answers, sub.questionScores).length;
               const tries = attemptsOf(sub).length;
               return <li key={sub.id} className="flex flex-col gap-3 px-5 py-4 lg:flex-row lg:items-center">
                 <div className={`grid h-14 w-14 shrink-0 place-items-center rounded-2xl text-lg font-extrabold ${score >= 8 ? 'bg-emerald-50 text-emerald-700' : score >= 5 ? 'bg-amber-50 text-amber-700' : 'bg-rose-50 text-rose-700'}`}>{score}</div>
