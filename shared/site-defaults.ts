@@ -44,11 +44,12 @@ export function newSection(type: SiteSectionType): SiteSection {
       navLabel: 'Về cô Rosy',
       eyebrow: 'Về cô Rosy',
       title: 'Người đồng hành cùng các em trên hành trình tiếng Anh',
+      subtitle: 'Giáo viên Tiếng Anh với kinh nghiệm và đam mê giảng dạy',
       name: 'Nguyễn Thị Tuyết Nhung',
       role: 'Giáo viên Tiếng Anh · IELTS 8.0',
       photo: '',
       paragraphs: [
-        item({ text: 'Cô Rosy (Nguyễn Thị Tuyết Nhung) tốt nghiệp loại Giỏi khoa Ngôn ngữ Anh, Trường Đại học Ngoại ngữ, và đạt IELTS 8.0 overall.' }),
+        item({ text: 'Cô Rosy (Nguyễn Thị Tuyết Nhung) tốt nghiệp loại Giỏi khoa sư phạm Tiếng Anh, Trường Đại học Ngoại ngữ, và đạt IELTS 8.0 overall.' }),
         item({ text: 'Cô có 6 năm kinh nghiệm dạy tiếng Anh THCS và THPT, cùng 2 năm luyện thi IELTS. Với cô, mỗi học sinh đều có thể tiến bộ khi được học đúng trọng tâm và được động viên đúng lúc.' }),
       ],
       highlights: [
