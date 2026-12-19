@@ -405,8 +405,8 @@ export type StudentRow = Student & { className: string; submittedCount: number; 
 export type StudentPage = Page<StudentRow>;
 
 export interface UserPage extends Page<AppUser> {
-  /** `pending`: accounts waiting for approval (they are left out of the role counts until approved). */
-  counts: { all: number; admin: number; teacher: number; student: number; pending: number; locked: number };
+  /** `pending`: accounts waiting for approval (they are left out of the role counts until approved). `approved`: approved and not locked. */
+  counts: { all: number; admin: number; teacher: number; student: number; pending: number; approved: number; locked: number };
 }
 
 /* ---- Analytics ---- */

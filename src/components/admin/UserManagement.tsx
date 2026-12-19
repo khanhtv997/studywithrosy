@@ -32,9 +32,10 @@ export const UserManagement: React.FC = () => {
   // "?status=pending" (from the new-account notification) opens the accounts waiting for approval; "?status=locked" the locked ones.
   const [searchParams, setSearchParams] = useSearchParams();
   const statusParam = searchParams.get('status');
-  const statusFilter: 'all' | 'pending' | 'locked' = statusParam === 'pending' || statusParam === 'locked' ? statusParam : 'all';
+  type StatusFilter = 'all' | 'pending' | 'approved' | 'locked';
+  const statusFilter: StatusFilter = statusParam === 'pending' || statusParam === 'approved' || statusParam === 'locked' ? statusParam : 'all';
   const pendingOnly = statusFilter === 'pending';
-  const setStatusFilter = (value: 'all' | 'pending' | 'locked') => setSearchParams(prev => { const next = new URLSearchParams(prev); if (value === 'all') next.delete('status'); else next.set('status', value); return next; }, { replace: true });
+  const setStatusFilter = (value: StatusFilter) => setSearchParams(prev => { const next = new URLSearchParams(prev); if (value === 'all') next.delete('status'); else next.set('status', value); return next; }, { replace: true });
   const setPendingOnly = (on: boolean) => setStatusFilter(on ? 'pending' : 'all');
   const [lockUser, setLockUser] = useState<AppUser | null>(null);
   const [lockReason, setLockReason] = useState('');
@@ -50,7 +51,7 @@ export const UserManagement: React.FC = () => {
   const pager = useServerPage<AppUser, UserPage>(
     (page, pageSize, signal) => eduApi.userPage({ page, pageSize, role: roleFilter, q, status: statusFilter }, signal),
     [roleFilter, q, statusFilter]);
-  const counts = pager.data?.counts ?? { all: 0, admin: 0, teacher: 0, student: 0, pending: 0, locked: 0 };
+  const counts = pager.data?.counts ?? { all: 0, admin: 0, teacher: 0, student: 0, pending: 0, approved: 0, locked: 0 };
   const openLock = (user: AppUser) => { setLockReason(''); setLockUser(user); };
   const submitLock = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -127,6 +128,9 @@ export const UserManagement: React.FC = () => {
         <div className="toolbar-controls">
           <button type="button" className={`approval-filter ${pendingOnly ? 'is-on' : ''}`} aria-pressed={pendingOnly} onClick={() => setPendingOnly(!pendingOnly)}>
             <Hourglass size={14} aria-hidden="true" />{t('Chờ phê duyệt')}<span>{counts.pending}</span>
+          </button>
+          <button type="button" className={`approval-filter is-ok ${statusFilter === 'approved' ? 'is-on' : ''}`} aria-pressed={statusFilter === 'approved'} onClick={() => setStatusFilter(statusFilter === 'approved' ? 'all' : 'approved')}>
+            <Check size={14} aria-hidden="true" />{t('Đã phê duyệt')}<span>{counts.approved}</span>
           </button>
           <button type="button" className={`approval-filter is-lock ${statusFilter === 'locked' ? 'is-on' : ''}`} aria-pressed={statusFilter === 'locked'} onClick={() => setStatusFilter(statusFilter === 'locked' ? 'all' : 'locked')}>
             <Lock size={14} aria-hidden="true" />{t('Đã khoá')}<span>{counts.locked}</span>

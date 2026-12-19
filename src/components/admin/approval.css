@@ -16,6 +16,8 @@
 .user-contact svg { flex: none; color: #9aa0b6; }
 
 /* Locked accounts. */
+.approval-filter.is-ok span { color: #1f6b3a; background: #dcf5e4; }
+.approval-filter.is-ok.is-on { border-color: #7fd19a; color: #1f6b3a; background: #effbf3; }
 .approval-filter.is-lock span { color: #9f2340; background: #ffe4e8; }
 .approval-filter.is-lock.is-on { border-color: #f1a7b5; color: #9f2340; background: #fff1f3; }
 .lock-cell { display: grid; justify-items: start; gap: 3px; }

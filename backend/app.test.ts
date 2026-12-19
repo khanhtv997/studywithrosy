@@ -312,6 +312,11 @@ test('Nest API persists the class, assessment and review workflow', { skip: !pro
     token = adminToken;
     const users = await request('admin/users');
     assert.equal(users.status, 200);
+    // The approved filter lists accounts that are approved and not locked; the count matches.
+    const approvedPage = await request('admin/users/page?status=approved&page=1&pageSize=50');
+    assert.equal(approvedPage.status, 200);
+    assert.ok(approvedPage.data.items.every((u: any) => u.approval === 'approved' && u.active));
+    assert.equal(approvedPage.data.total, approvedPage.data.counts.approved);
     assert.ok(users.data.length >= 9);
     const disabled = await request(`admin/users/${account.data.id}`, 'PATCH', { active: false });
     assert.equal(disabled.status, 200);

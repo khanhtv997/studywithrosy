@@ -17,7 +17,7 @@ export interface UserRecord extends AppUser { passwordHash: string; googleSub: s
 const userPageSchema = z.object({
   ...pageFields,
   role: z.enum(['all', 'admin', 'teacher', 'student']).default('all'),
-  status: z.enum(['all', 'pending', 'locked']).default('all'),
+  status: z.enum(['all', 'pending', 'approved', 'locked']).default('all'),
 });
 
 /** What Google tells us about the person signing in (from a verified ID token). */
@@ -37,17 +37,20 @@ export class UsersService {
   /** The account table: filtered by role, approval and search and paged in SQL; `counts` are system-wide totals. */
   async page(query: unknown): Promise<UserPage> {
     const { page, pageSize, q, role, status } = validate(userPageSchema, query);
-    const [counts] = await this.db.query<Record<'all' | Role | 'pending' | 'locked', string>>(
+    const [counts] = await this.db.query<Record<'all' | Role | 'pending' | 'approved' | 'locked', string>>(
       `SELECT count(*) AS "all", count(*) FILTER (WHERE role = 'admin' AND approval = 'approved') AS admin,
               count(*) FILTER (WHERE role = 'teacher' AND approval = 'approved') AS teacher,
               count(*) FILTER (WHERE role = 'student' AND approval = 'approved') AS student,
               count(*) FILTER (WHERE approval = 'pending') AS pending,
+              count(*) FILTER (WHERE approval = 'approved' AND active) AS approved,
               count(*) FILTER (WHERE NOT active) AS locked
        FROM users`);
     const f = new SqlFilter();
     if (q) f.add(p => `name ILIKE ${p} OR email ILIKE ${p} OR phone ILIKE ${p} OR school ILIKE ${p}`, likePattern(q));
     if (role !== 'all') f.add(p => `role = ${p}`, role);
     if (status === 'pending') f.raw(`approval = 'pending'`);
+    // Approved and able to sign in; locked accounts have their own filter.
+    if (status === 'approved') f.raw(`approval = 'approved' AND active`);
     if (status === 'locked') f.raw('NOT active');
     const [{ total }] = await this.db.query<{ total: string }>(`SELECT count(*) AS total FROM users ${f.where()}`, [...f.values]);
     // Accounts waiting for approval come first, so the admin sees them without filtering.
@@ -55,7 +58,7 @@ export class UsersService {
       `SELECT ${this.columns} FROM users ${f.where()} ORDER BY (approval = 'pending') DESC, created_at, id ${f.limit(page, pageSize)}`, f.values);
     const countsOut = {
       all: toNumber(counts.all), admin: toNumber(counts.admin), teacher: toNumber(counts.teacher),
-      student: toNumber(counts.student), pending: toNumber(counts.pending), locked: toNumber(counts.locked),
+      student: toNumber(counts.student), pending: toNumber(counts.pending), approved: toNumber(counts.approved), locked: toNumber(counts.locked),
     };
     return { items: rows.map(user => this.publicUser(user)), total: toNumber(total), page, pageSize, counts: countsOut };
   }

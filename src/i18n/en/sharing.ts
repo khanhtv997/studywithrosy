@@ -145,6 +145,7 @@ const en: Record<string, string> = {
   'Mở khoá tài khoản {email}?': 'Unlock {email}?',
   'Đã mở khoá {email}.': 'Unlocked {email}.',
   'Đã khoá': 'Locked',
+  'Đã phê duyệt': 'Approved',
   'Từ {date}': 'Since {date}',
   'Thao tác: {name}': 'Actions: {name}',
   'Khoá tài khoản': 'Lock account',
