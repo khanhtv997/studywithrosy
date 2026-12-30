@@ -95,7 +95,10 @@ export const AssessmentComposer: React.FC<AssessmentComposerProps> = ({ onCancel
   const [level, setLevel] = useState<SchoolLevel>(() => editing?.level ?? levelFromGrade(classes.find(c => c.id === (selectedClassId || classes[0]?.id))?.grade));
   const [durationMinutes, setDurationMinutes] = useState(editing?.durationMinutes || 45);
   // Retrying wrong questions: on for homework unless the teacher turns it off, off for exams unless turned on.
-  const [allowRetry, setAllowRetry] = useState(() => editing ? canRetry(editing) : false);
+  // Retrying wrong questions: homework yes, exams no, until the teacher decides (then the choice sticks across type changes).
+  const [retryChoice, setRetryChoice] = useState<boolean | null>(() => editing ? canRetry(editing) : null);
+  const allowRetry = retryChoice ?? type === 'homework';
+  const setAllowRetry = setRetryChoice;
   const [dueDate, setDueDate] = useState(() => toLocalInput(editing ? new Date(editing.dueDate) : new Date(Date.now() + 14 * 86400000)));
   const [description, setDescription] = useState(() => editing ? editing.description : t('Bài làm được chấm tự động. Thầy cô sẽ duyệt kết quả và gửi nhận xét cho từng em.'));
   const [questions, setQuestions] = useState<DraftQuestion[]>(() => editing?.questions ?? []);

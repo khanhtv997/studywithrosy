@@ -169,6 +169,9 @@ export const StudentDashboard: React.FC = () => {
                 <div className="flex shrink-0 flex-wrap gap-2">
                   {canRetry(assessment) && isOpen(assessment) && wrong > 0 && <button type="button" onClick={() => startExam(assessment)}
                     className="btn btn-secondary btn-sm"><RotateCcw size={14} aria-hidden="true" />{t('Làm lại {count} câu sai', { count: wrong })}</button>}
+                  {wrong > 0 && !(canRetry(assessment) && isOpen(assessment)) && <span className="self-center text-xs text-slate-500" title={canRetry(assessment) ? t('Bài đã đóng hoặc quá hạn nộp.') : t('Thầy cô không cho làm lại bài này.')}>
+                    {canRetry(assessment) ? t('Hết hạn làm lại') : t('Không cho làm lại')}
+                  </span>}
                   <Link to={`/student/results/${encodeURIComponent(sub.id)}`} className="btn btn-primary btn-sm">
                     {t('Xem bài giải')}<ArrowRight size={14} aria-hidden="true" />
                   </Link>
