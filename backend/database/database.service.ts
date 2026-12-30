@@ -184,6 +184,10 @@ const migrations = [
     created_at timestamptz NOT NULL DEFAULT now()
   );
   CREATE INDEX idx_blog_comments_post ON blog_comments(post_id, created_at);`,
+  // From 18 to 30 Dec 2026 the composer saved every new assessment with allowRetry false (the box
+  // started unticked), which switched retries off for homework. Dropping the flag restores the
+  // default: homework may be retried, exams only when the teacher ticks the box.
+  `UPDATE assessments SET data = data - 'allowRetry' WHERE data->>'allowRetry' = 'false';`,
 ];
 
 @Injectable()
